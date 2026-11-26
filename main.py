@@ -42,7 +42,7 @@ if __name__ == "__main__":
         # 'print_ir': True,
         # 'kernel_profiler': False,
         # 'verbose': False,
-        # 'advanced_optimization': False,
+        'advanced_optimization': False,
         'log_level': ti.WARN  #[ti.INFO, ti.TRACE, ti.WARN, ti.ERROR, ti.CRITICAL, ti.DEBUG]
     }
     ti.init(**init_opitons)
@@ -55,12 +55,14 @@ if __name__ == "__main__":
 
     samples = full_scene.camera.samples
     if args.show:
+        full_scene.render()
+        print(f"Completed 1 / {samples} samples per pixel")
         gui = ti.GUI('Image', (full_scene.camera.width, full_scene.camera.height))
-        iteration = 1
+        iteration = 2
         while gui.running:
             if iteration <= samples or samples < 0:
                 full_scene.render()
-                print(f"Completed {iteration-1} / {samples} samples per pixel")
+                print(f"Completed {iteration} / {samples} samples per pixel")
                 iteration += 1
             gui.set_image( full_scene.image )
             gui.show()
