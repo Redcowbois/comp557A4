@@ -22,7 +22,7 @@ class Scene:
         self.spheres = geom.Sphere.field(shape=(10))
         self.nb_planes = ti.field(dtype=int, shape=())
         self.planes = geom.Plane.field(shape=(1))
-        self.nb_aaboxes = ti.field(dtype=float, shape=())
+        self.nb_aaboxes = ti.field(dtype=int, shape=())
         self.aaboxes = geom.AABox.field(shape=(30))
         self.nb_meshes = ti.field(dtype=int, shape=())
         self.meshes = geom.Mesh.field(shape=(5))
@@ -130,18 +130,85 @@ class Scene:
 
         print("Scene loaded into Scene object.")
 
+    @ti.func
+    def trace_ray(self, ray: Ray) -> tm.vec3:
+        sample_colour = tm.vec3(0, 0, 0)
+        throughput = tm.vec3(1, 1, 1)
+        cur_ray = ray
+        alive = 1
+
+        ti.loop_config(serialize=True)
+        for depth in range(8):
+            if alive == 1:
+                intersect = self.intersect_scene(cur_ray, 0, float('inf'))
+                if not intersect.is_hit:
+                    alive = 0
+                else:
+                    mat = self.material_field[intersect.mat]
+                    d = tm.normalize(cur_ray.direction)
+                    n_out = tm.normalize(intersect.normal)
+
+                    local_weight = 1.0
+                    if mat.transmission > 0.0:
+                        local_weight = 1.0 - mat.transmission
+                    elif mat.reflectivity > 0.0:
+                        local_weight = 1.0 - mat.reflectivity
+
+                    if local_weight > 0.0:
+                        sample_colour += throughput * local_weight * self.compute_shading(intersect, cur_ray)
+
+                    if mat.transmission > 0.0:
+                        n = n_out
+                        eta = 1.0 / mat.ior
+                        cos_i = -tm.dot(d, n)
+                        if cos_i < 0.0:
+                            n = -n_out
+                            eta = mat.ior
+                            cos_i = -tm.dot(d, n)
+
+                        k = 1.0 - eta * eta * (1.0 - cos_i * cos_i)
+
+                        r0 = (1.0 - mat.ior) / (1.0 + mat.ior)
+                        r0 = r0 * r0
+                        cos_theta = cos_i
+                        if k >= 0.0 and eta > 1.0:
+                            cos_theta = tm.sqrt(ti.max(k, 0.0))
+                        fresnel_r = r0 + (1.0 - r0) * tm.pow(ti.max(1.0 - cos_theta, 0.0), 5.0)
+                        if k < 0.0:
+                            fresnel_r = 1.0
+
+                        if k < 0.0 or ti.random() < fresnel_r:
+                            r_dir = tm.normalize(d - 2.0 * tm.dot(d, n) * n)
+                            cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir)
+                        else:
+                            sqrt_k = tm.sqrt(ti.max(k, 0.0))
+                            t_dir = tm.normalize(eta * d + (eta * cos_i - sqrt_k) * n)
+                            cur_ray = Ray(intersect.position - shadow_epsilon * n, t_dir)
+                            throughput *= mat.diffuse
+
+                        throughput *= mat.transmission
+                    elif mat.reflectivity > 0.0:
+                        n = n_out
+                        if tm.dot(d, n) > 0.0:
+                            n = -n_out
+                        r_dir = tm.normalize(d - 2.0 * tm.dot(d, n) * n)
+                        cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir)
+                        throughput *= mat.reflectivity
+                    else:
+                        alive = 0
+
+                    if ti.max(throughput.x, ti.max(throughput.y, throughput.z)) < 1e-4:
+                        alive = 0
+
+        return sample_colour
+
     @ti.kernel
     def render( self ):
         self.iter_counter[None] += 1.0
         for x,y in ti.ndrange(self.camera.width, self.camera.height):
-            if (y == x) and x%10 == 0: print(".",end='')
             ray = self.camera.create_ray( x, y )
-            intersect = self.intersect_scene(ray, 0, float('inf'))
-            sample_colour = tm.vec3(0, 0, 0) # background colour
-            if intersect.is_hit:
-                sample_colour = self.compute_shading(intersect, ray)
-            self.image[x,y] += (sample_colour - self.image[x,y]) / self.iter_counter[None] 
-        print() # end of line after one dot per 10 rows
+            sample_colour = self.trace_ray(ray)
+            self.image[x,y] += (sample_colour - self.image[x,y]) / self.iter_counter[None]
 
 
     @ti.func

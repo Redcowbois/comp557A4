@@ -35,8 +35,11 @@ def changeRayFrame(ray: Ray, M: tm.mat4) -> Ray:
 class Material:
     texture_id: int     # texture ID, -1 if no texture
     diffuse: tm.vec3    # kd diffuse coefficient, modulates texture if texture present
-    specular: tm.vec3    # ks specular coefficient
+    specular: tm.vec3   # ks specular coefficient
     shininess: float    # specular exponent
+    reflectivity: float # mirror reflection weight [0, 1]
+    transmission: float # refractive transmission weight [0, 1]
+    ior: float          # index of refraction (e.g., 1.5 for glass)
 
 @ti.dataclass
 class Light:
@@ -53,6 +56,14 @@ class Intersection: # All fields will be set to zero on creation, otherwise spec
     position: tm.vec3
     mat: int
     texture_coords: tm.vec3  # could be 2D (first 2 coords) or 3d texture coordinates 
+
+@ti.dataclass
+class BounceState:
+    origin: tm.vec3
+    direction: tm.vec3
+    throughput: tm.vec3
+    colour: tm.vec3
+    alive: int
 
 @ti.func
 def changeIntersectFrame(intersect: Intersection, M: tm.mat4, M_inv: tm.mat4) -> Intersection:

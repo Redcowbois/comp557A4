@@ -61,7 +61,8 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
             l_attenuation = tm.vec3(0,0,1) if "attenuation" not in light else tm.vec3( light["attenuation"] )
             l_type = 1
         elif l_type == "directional":
-            l_vector = tm.normalize(tm.vec3(light["direction"]))
+            d_glm = glm.normalize(glm.vec3(light["direction"]))
+            l_vector = tm.vec3(d_glm.x, d_glm.y, d_glm.z)
             l_attenuation = tm.vec3(0,0,0)
             l_type = 0
             if "attenuation" in light:
@@ -108,8 +109,11 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         mat_diffuse = tm.vec3(1,1,1) if "diffuse" not in material else tm.vec3(material["diffuse"])
         mat_specular = tm.vec3(0,0,0) if "specular" not in material else tm.vec3(material["specular"])
         mat_shininess = 0 if "shininess" not in material else material["shininess"]
+        mat_reflectivity = 0.0 if "reflectivity" not in material else float(material["reflectivity"])
+        mat_transmission = 0.0 if "transmission" not in material else float(material["transmission"])
+        mat_ior = 1.5 if "ior" not in material else float(material["ior"])
         material_id_by_name[mat_name] = len(materials)  
-        materials.append(Material(mat_texture_id, mat_diffuse, mat_specular, mat_shininess))
+        materials.append(Material(mat_texture_id, mat_diffuse, mat_specular, mat_shininess, mat_reflectivity, mat_transmission, mat_ior))
 
     # load geometires
     objects = {"sphere": [],

@@ -38,12 +38,12 @@ if __name__ == "__main__":
     }
     init_opitons = {
         'arch': arch[args.taichi],
-        'debug': True,
+        'debug': False,
         # 'print_ir': True,
         # 'kernel_profiler': False,
         # 'verbose': False,
         # 'advanced_optimization': False,
-        'log_level': ti.DEBUG  #[ti.INFO, ti.TRACE, ti.WARN, ti.ERROR, ti.CRITICAL, ti.DEBUG]
+        'log_level': ti.WARN  #[ti.INFO, ti.TRACE, ti.WARN, ti.ERROR, ti.CRITICAL, ti.DEBUG]
     }
     ti.init(**init_opitons)
 
