@@ -30,6 +30,7 @@ class Scene:
         self.lights = Light.field(shape=(5))
         self.meshes_verts = ti.Vector.field(3, shape=(10000), dtype=float)
         self.meshes_faces = ti.Vector.field(3, shape=(10000), dtype=int)
+        self.meshes_uvs = ti.Vector.field(2, shape=(10000), dtype=float)
 
         self.iter_counter = ti.field(dtype=float, shape=())
 
@@ -58,6 +59,7 @@ class Scene:
             meshes_faces: np.array,
             env_map_id: int = -1,
             env_power: float = 1.0,
+            meshes_uvs: np.array = None,
     ):
         self.camera = camera
         self.ambient = ambient  # ambient lighting
@@ -124,10 +126,13 @@ class Scene:
         if meshes_verts.shape[0] > 0: # only copy if there actually are meshes!
             if (self.meshes_verts.shape[0] != meshes_verts.shape[0]):
                 self.meshes_verts = ti.Vector.field(3, shape=(meshes_verts.shape[0]), dtype=float)
+                self.meshes_uvs = ti.Vector.field(2, shape=(meshes_verts.shape[0]), dtype=float)
             if (self.meshes_faces.shape[0] != meshes_faces.shape[0]):
                 self.meshes_faces = ti.Vector.field(3, shape=(meshes_faces.shape[0]), dtype=int)
             self.meshes_verts.from_numpy(meshes_verts)
             self.meshes_faces.from_numpy(meshes_faces)
+            if meshes_uvs is not None:
+                self.meshes_uvs.from_numpy(meshes_uvs)
 
         if self.image.shape[0] != self.camera.width or self.image.shape[1] != self.camera.height:
             print("Warning: reallocating image field to match camera dimensions")
@@ -237,7 +242,7 @@ class Scene:
             if hit.is_hit: best = hit; t_max = hit.t
         ti.loop_config(serialize=True) 
         for i in range(self.nb_meshes[None]):
-            hit = geom.intersectMesh(self.meshes[i], self.meshes_verts, self.meshes_faces, ray, t_min, t_max)
+            hit = geom.intersectMesh(self.meshes[i], self.meshes_verts, self.meshes_faces, self.meshes_uvs, ray, t_min, t_max)
             if hit.is_hit: best = hit; t_max = hit.t
         return best
 

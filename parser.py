@@ -13,6 +13,7 @@ meshes_total_nb_verts = 0  # global counter of total number of mesh vertices in 
 meshes_total_nb_faces = 0  # global counter of total number of mesh faces in the scene
 scene_meshes_verts = np.empty((0, 3), dtype=np.float32)
 scene_meshes_faces = np.empty((0, 3), dtype=np.int32)
+scene_meshes_uvs = np.empty((0, 2), dtype=np.float32)
 
 def load_scene(infile: str, image_scale_factor: float, scene: Scene):
     ''' Load a scene from a json file 
@@ -158,7 +159,8 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
                 scene_meshes_verts, 
                 scene_meshes_faces,
                 env_map_id,
-                env_power )  
+                env_power,
+                scene_meshes_uvs )  
 
 def mat4_glm_to_ti( M_glm: glm.mat4 ) -> tm.mat4:
     return tm.mat4( glm.transpose(M_glm).to_list() )
@@ -182,7 +184,7 @@ def load_geometry_transformation_matrix(geometry, M_parent: tm.mat4) -> (tm.mat4
 
 def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
     # NOTE: This is not the prettiest way to track the mesh data
-    global meshes_total_nb_verts, meshes_total_nb_faces, scene_meshes_verts, scene_meshes_faces
+    global meshes_total_nb_verts, meshes_total_nb_faces, scene_meshes_verts, scene_meshes_faces, scene_meshes_uvs
 
     # Elements common to all objects: name, type, and material
     type = geometry["type"]
@@ -212,21 +214,23 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
         g_path = geometry["filepath"]
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
         mesh = trimesh.load_mesh(g_path)
-        verts = mesh.vertices
-        faces = mesh.faces
+        verts = np.asarray(mesh.vertices, dtype=np.float32)
+        faces = np.asarray(mesh.faces, dtype=np.int32)
+        uv_attr = getattr(mesh.visual, "uv", None)
+        has_uv = 1 if (uv_attr is not None and len(uv_attr) == len(verts)) else 0
+        if has_uv:
+            uvs = np.asarray(uv_attr, dtype=np.float32).copy()
+            uvs[:, 1] = 1.0 - uvs[:, 1]
+        else:
+            uvs = np.zeros((len(verts), 2), dtype=np.float32)
 
-        scene_meshes_verts = np.resize(scene_meshes_verts, (meshes_total_nb_verts + len(verts), 3))
-        scene_meshes_faces = np.resize(scene_meshes_faces, (meshes_total_nb_faces + len(faces), 3))
-        # NOTE: These should really be vectorized!
-        for i in range(len(verts)):
-            scene_meshes_verts[meshes_total_nb_verts + i] = np.array((verts[i, 0], verts[i, 1], verts[i, 2]))
-        for i in range(len(faces)):
-            scene_meshes_faces[meshes_total_nb_faces + i] = np.array((faces[i, 0] + meshes_total_nb_verts,
-                                                                      faces[i, 1] + meshes_total_nb_verts,
-                                                                      faces[i, 2] + meshes_total_nb_verts))
+        scene_meshes_verts = np.vstack([scene_meshes_verts, verts])
+        scene_meshes_uvs = np.vstack([scene_meshes_uvs, uvs])
+        scene_meshes_faces = np.vstack([scene_meshes_faces, faces + meshes_total_nb_verts])
+
         bmin = tm.vec3((verts.min(axis=0) - 1e-4).tolist())
         bmax = tm.vec3((verts.max(axis=0) + 1e-4).tolist())
-        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv, bmin, bmax, vel)
+        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv, bmin, bmax, vel, has_uv)
         meshes_total_nb_verts += len(verts)
         meshes_total_nb_faces += len(faces)
         return mesh
@@ -269,7 +273,7 @@ def load_instance(geometry, node_by_name):
             elif obj_type == "box":
                 new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv, obj.velocity)
             elif obj_type == "mesh":
-                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max, obj.velocity)
+                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max, obj.velocity, obj.has_uv)
             objects.append((obj_type, new_obj))
 
     return objects

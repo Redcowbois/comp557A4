@@ -195,6 +195,7 @@ class Mesh:
     bbox_min: tm.vec3
     bbox_max: tm.vec3
     velocity: tm.vec3
+    has_uv: int
 
 @ti.func
 def hitAABB(bmin: tm.vec3, bmax: tm.vec3, p: tm.vec3, d: tm.vec3, t_min: float, t_max: float) -> bool:
@@ -213,6 +214,7 @@ def hitAABB(bmin: tm.vec3, bmax: tm.vec3, p: tm.vec3, d: tm.vec3, t_min: float, 
 def intersectMesh(mesh: Mesh,
                   meshes_verts: ti.template(),
                   meshes_faces: ti.template(),
+                  meshes_uvs: ti.template(),
                   ray: Ray,
                   t_min: float,
                   t_max: float
@@ -230,6 +232,7 @@ def intersectMesh(mesh: Mesh,
     closest_t = t_max
     hit_pos = tm.vec3(0.0)
     hit_normal = tm.vec3(0.0)
+    hit_uv = tm.vec2(0.0)
     is_hit = False
 
     if hitAABB(mesh.bbox_min, mesh.bbox_max, p, d, t_min, t_max):
@@ -260,6 +263,14 @@ def intersectMesh(mesh: Mesh,
                         closest_t = t
                         hit_pos = x
                         hit_normal = n
+                        if mesh.has_uv == 1:
+                            n_sq = tm.dot(n, n)
+                            if n_sq > 1e-12:
+                                inv_n_sq = 1.0 / n_sq
+                                w_a = tm.dot(c2, n) * inv_n_sq
+                                w_b = tm.dot(c3, n) * inv_n_sq
+                                w_c = 1.0 - w_a - w_b
+                                hit_uv = w_a * meshes_uvs[face[0]] + w_b * meshes_uvs[face[1]] + w_c * meshes_uvs[face[2]]
 
     if is_hit:
         out_intersect.is_hit = True
@@ -267,6 +278,7 @@ def intersectMesh(mesh: Mesh,
         out_intersect.position = hit_pos
         out_intersect.normal = tm.normalize(hit_normal)
         out_intersect.mat = mesh.material_id
+        out_intersect.texture_coords = tm.vec3(hit_uv.x, hit_uv.y, 0.0)
         out_intersect = changeIntersectFrame(out_intersect, mesh.M, mesh.M_inv)
         if ray.time != 0.0:
             out_intersect.position += mesh.velocity * ray.time
