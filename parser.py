@@ -240,9 +240,9 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4, vel_parent: 
         else:
             uvs = np.zeros((len(verts), 2), dtype=np.float32)
 
-        scene_meshes_verts = np.vstack([scene_meshes_verts, verts])
-        scene_meshes_uvs = np.vstack([scene_meshes_uvs, uvs])
-        scene_meshes_faces = np.vstack([scene_meshes_faces, faces + meshes_total_nb_verts])
+        scene_meshes_verts = np.vstack([scene_meshes_verts, verts]).astype(np.float32)
+        scene_meshes_uvs = np.vstack([scene_meshes_uvs, uvs]).astype(np.float32)
+        scene_meshes_faces = np.vstack([scene_meshes_faces, (faces + meshes_total_nb_verts).astype(np.int32)]).astype(np.int32)
 
         bmin = tm.vec3((verts.min(axis=0) - 1e-4).tolist())
         bmax = tm.vec3((verts.max(axis=0) + 1e-4).tolist())
