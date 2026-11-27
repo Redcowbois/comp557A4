@@ -1,0 +1,46 @@
+{
+  "resolution": [960, 540],
+  "AA_jitter": true,
+  "AA_samples": 128,
+  "ambient": [0.1, 0.1, 0.12],
+  "camera": {
+    "position": [0.0, 3.2, 8.0],
+    "lookAt": [0.0, 0.9, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fovy": 42.0
+  },
+  "materials": [
+    { "name": "floor", "diffuse": [0.62, 0.62, 0.62], "specular": [0.1, 0.1, 0.1], "shininess": 12 },
+    { "name": "red", "diffuse": [0.88, 0.18, 0.16], "specular": [0.5, 0.5, 0.5], "shininess": 32 },
+    { "name": "teal", "diffuse": [0.15, 0.65, 0.68], "specular": [0.5, 0.5, 0.5], "shininess": 32 },
+    { "name": "ivory", "diffuse": [0.85, 0.83, 0.78], "specular": [0.3, 0.3, 0.3], "shininess": 24 }
+  ],
+  "objects": [
+    { "name": "ground", "type": "plane", "normal": [0.0, 1.0, 0.0], "position": [0.0, 0.0, 0.0], "material": "floor" },
+    { "name": "tall_box", "type": "box", "min": [-0.6, 0.0, -0.6], "max": [0.6, 2.4, 0.6], "position": [-1.4, 0.0, -0.5], "rotation": [0, 28, 0], "material": "ivory" },
+    { "name": "red_sphere", "type": "sphere", "radius": 0.95, "position": [0.5, 0.95, 0.4], "material": "red" },
+    { "name": "teal_sphere", "type": "sphere", "radius": 0.65, "position": [2.2, 0.65, -0.8], "material": "teal" }
+  ],
+  "lights": [
+    {
+      "name": "warm_area",
+      "type": "area",
+      "position": [3.5, 6.0, 3.5],
+      "u": [2.8, 0.0, 0.0],
+      "v": [0.0, 0.0, 2.8],
+      "colour": [1.0, 0.92, 0.82],
+      "attenuation": [1, 0, 0],
+      "power": 36
+    },
+    {
+      "name": "cool_area",
+      "type": "area",
+      "position": [-4.5, 4.5, 2.5],
+      "u": [2.0, 0.0, 0.0],
+      "v": [0.0, 2.0, 0.0],
+      "colour": [0.55, 0.75, 1.0],
+      "attenuation": [1, 0, 0],
+      "power": 18
+    }
+  ]
+}

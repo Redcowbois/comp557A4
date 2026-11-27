@@ -319,8 +319,11 @@ class Scene:
             attenuation = 1.0
             t_max_light = 1e10
 
-            if light.ltype == 1: # point light
-                to_light = light.vector - intersect.position
+            if light.ltype >= 1: # point or area light
+                target_pos = light.vector
+                if light.ltype == 2:
+                    target_pos += (ti.random() - 0.5) * light.edge_u + (ti.random() - 0.5) * light.edge_v
+                to_light = target_pos - intersect.position
                 dist = tm.length(to_light)
                 if dist > 0.0:
                     l_dir = to_light / dist

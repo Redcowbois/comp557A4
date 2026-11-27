@@ -61,10 +61,25 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         l_name = light["name"]
         l_colour = tm.vec3(light["colour"])
         l_power = light.get( "power", 1.0 ) # The power scales the specified light colour
+        l_edge_u = tm.vec3(0, 0, 0)
+        l_edge_v = tm.vec3(0, 0, 0)
         if l_type == "point":
             l_vector = tm.vec3(light["position"])
             l_attenuation = tm.vec3(0,0,1) if "attenuation" not in light else tm.vec3( light["attenuation"] )
             l_type = 1
+        elif l_type == "area":
+            l_vector = tm.vec3(light["position"])
+            l_attenuation = tm.vec3(0,0,1) if "attenuation" not in light else tm.vec3( light["attenuation"] )
+            if "u" in light and "v" in light:
+                l_edge_u = tm.vec3(light["u"])
+                l_edge_v = tm.vec3(light["v"])
+            else:
+                sz = light.get("size", [1.0, 1.0])
+                if isinstance(sz, (int, float)):
+                    sz = [sz, sz]
+                l_edge_u = tm.vec3(float(sz[0]), 0.0, 0.0)
+                l_edge_v = tm.vec3(0.0, 0.0, float(sz[1]))
+            l_type = 2
         elif l_type == "directional":
             d_glm = glm.normalize(glm.vec3(light["direction"]))
             l_vector = tm.vec3(d_glm.x, d_glm.y, d_glm.z)
@@ -75,7 +90,7 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         else:
             print("Unkown light type", l_type, ", skipping initialization")
             continue
-        lights.append(Light(l_type, l_colour * l_power, l_vector, l_attenuation))
+        lights.append(Light(l_type, l_colour * l_power, l_vector, l_attenuation, l_edge_u, l_edge_v))
 
     # Loading textures
     textures = []

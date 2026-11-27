@@ -52,3 +52,7 @@ Additional Features (Section 9)
 8. Path Tracing and Emission Materials (2.0 marks)
    - Added `path_tracing` mode and `emission` materials with cosine-weighted hemisphere sampling and Russian roulette termination starting at depth 3.
    - Test scene: `scenes/PathTracingCornell.json` -> `out/PathTracingCornell.png`
+
+9. Area Lights for Soft Shadows (1.0 mark)
+   - Added `area` light type defined by center `position` and span vectors `u`, `v` (or `size`), sampling random target points across the rectangle per pass to produce soft shadows.
+   - Test scene: `scenes/AreaLights.json` -> `out/AreaLights.png`

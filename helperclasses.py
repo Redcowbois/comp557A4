@@ -50,10 +50,12 @@ class Material:
 
 @ti.dataclass
 class Light:
-    ltype: int       # type is either 0 for "directional" or 1 for "point"
+    ltype: int       # 0: directional, 1: point, 2: area
     colour: tm.vec3   # colour and intensity of the light
-    vector: tm.vec3    # position, or normalized direction towards light, depending on the light type
-    attenuation: tm.vec3   # attenuation coeffs [quadratic, linear, constant] for point lights
+    vector: tm.vec3    # position (point/area), or normalized direction towards light
+    attenuation: tm.vec3   # attenuation coeffs [quadratic, linear, constant] for point/area lights
+    edge_u: tm.vec3  # area light span vectors
+    edge_v: tm.vec3
 
 @ti.dataclass 
 class Intersection: # All fields will be set to zero on creation, otherwise specified in this order on construction
