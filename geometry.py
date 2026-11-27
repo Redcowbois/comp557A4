@@ -15,8 +15,19 @@ class Sphere:
 
 @ti.func
 def intersectSphere(sphere: Sphere, ray: Ray, t_min: float, t_max: float) -> Intersection:
-    hit = Intersection()
+    ''' Ray-sphere intersection  
+    Args:
+        sphere (Sphere): sphere to intersect with
+        ray (Ray): ray in world space
+        t_min (float): minimum t value for valid intersection
+        t_max (float): maximum t value for valid intersection
+    Returns:
+        Intersection: intersection data (is_hit, t, normal, point, material)
+    '''
 
+    hit = Intersection() # default is no intersection (is_hit = False)
+
+    # Objective 2: Implement ray-sphere intersection
     world_ray = ray
     if ray.time != 0.0:
         world_ray = Ray(ray.origin - sphere.velocity * ray.time, ray.direction, ray.time)
@@ -124,6 +135,7 @@ class AABox:
 def intersectAABox(aabox: AABox, ray: Ray, t_min: float, t_max: float) -> Intersection:
     hit = Intersection() # default is no intersection (is_hit = False)
 
+    # Objective 7: Ray-AABox intersection using the slab method
     world_ray = ray
     if ray.time != 0.0:
         world_ray = Ray(ray.origin - aabox.velocity * ray.time, ray.direction, ray.time)
@@ -212,17 +224,18 @@ def hitAABB(bmin: tm.vec3, bmax: tm.vec3, p: tm.vec3, d: tm.vec3, t_min: float, 
     return tmax >= tmin
 
 @ti.func
-def intersectMesh(mesh: Mesh,
-                  meshes_verts: ti.template(),
-                  meshes_faces: ti.template(),
+def intersectMesh(mesh: Mesh,                  # data for this mesh (start face and number of faces, etc.)
+                  meshes_verts: ti.template(), # all vertices (for all meshes)
+                  meshes_faces: ti.template(), # all faces (for all meshes)
                   meshes_uvs: ti.template(),
                   ray: Ray,
                   t_min: float,
                   t_max: float
 ) -> Intersection:
     
-    out_intersect = Intersection()
+    out_intersect = Intersection() # default is no intersection (is_hit = False)
 
+    # Objective 8: Implement ray-mesh intersection
     world_ray = ray
     if ray.time != 0.0:
         world_ray = Ray(ray.origin - mesh.velocity * ray.time, ray.direction, ray.time)

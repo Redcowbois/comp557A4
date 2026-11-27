@@ -14,31 +14,41 @@ If you used any LLM tools, give a short description of how you used them.  If yo
 
 Explain decisions you made in writing the code.
 
-- Kept bounce tracing inside a single iterative `for` loop with one `intersect_scene` and one `compute_shading` call site (avoiding Taichi recursion limits and `@ti.func` inlining bloat). Disabled `debug` bounds checking and `advanced_optimization` in `main.py` and warmed up the first render pass before opening `ti.GUI` so SPIR-V compilation stays ~5–7s without freezing the window. Used stochastic sampling per AA pass for Fresnel reflection/refraction, thin-lens DOF, linear motion blur, and cosine-weighted path tracing, and pure integer-hash 3D Perlin noise to avoid lookup-table overhead on GPU.
+- Replaced recursive ray tracing with an iterative 8-bounce loop in `trace_ray` because Taichi `@ti.func` does not support recursion, keeping `intersect_scene` and `compute_shading` to single call sites so kernel compilation stays fast.
+- Turned off `debug` and `advanced_optimization` in `main.py` and ran the first sample pass before opening `ti.GUI` to prevent window freezes during compilation.
+- Used per-sample stochastic selection (Russian roulette / Monte Carlo) for Fresnel reflection vs. refraction, thin-lens DOF, linear motion blur, and cosine-weighted path tracing, plus bit-hashed 3D Perlin noise without extra lookup tables.
 
-## Additional Features (Section 9)
+Additional Features (Section 9)
 
-1. **Mirror / Fresnel Reflection & Refraction (`0.5 + 0.5 = 1.0`)**
-   - Materials support `reflectivity`, `fresnel` (Schlick Fresnel on opaque surfaces), `transmission`, and `ior` (Schlick Fresnel with total internal reflection, entry-only tinting, and stochastic reflection/refraction sampling).
+1. Mirror / Fresnel Reflection and Refraction (0.5 + 0.5 = 1.0 mark)
+   - Added `reflectivity`, `fresnel` (Schlick Fresnel on opaque materials), `transmission`, and `ior` to `Material`, with total internal reflection and entry-only tinting.
    - Test scene: `scenes/ReflectionRefraction.json` -> `out/ReflectionRefraction.png`
-2. **Single AABB Mesh Culling (`0.5`)**
-   - Precomputes local-space `(bbox_min, bbox_max)` per mesh and performs a slab test in `intersectMesh` before scanning triangles. On `scenes/BigMeshAABB.json` (14,400-triangle torus, 8 passes at `-ti vulkan -f 0.5` post-compile), render time dropped from `0.984s` to `0.183s` (**5.38x speedup**).
+
+2. Single AABB Mesh Culling (0.5 marks)
+   - Precomputes local-space `(bbox_min, bbox_max)` per mesh and runs a slab test in `intersectMesh` before iterating over triangles.
+   - On `scenes/BigMeshAABB.json` (14,400 triangles, 8 passes on Vulkan at 0.5x scale after compilation), render time dropped from 0.984s to 0.183s (5.38x speedup).
    - Test scenes: `scenes/BigMeshAABB.json` -> `out/BigMeshAABB.png`, `scenes/BunnyMesh.json` -> `out/BunnyMesh.png`
-3. **Depth of Field Blur (`1.0`)**
-   - Camera supports `aperture` and `focal_distance` (defaults to `lookAt` distance), jittering ray origins uniformly over a thin-lens disk aimed at the flat focal plane.
+
+3. Depth of Field Blur (1.0 mark)
+   - Added `aperture` and `focal_distance` (defaults to distance to `lookAt`) in `Camera.create_ray`, sampling origins uniformly on a lens disk aimed at the focal plane.
    - Test scene: `scenes/DOF.json` -> `out/DOF.png`
-4. **Simple Motion Blur (`0.5`)**
-   - Supports `motion_blur: true` and per-object `velocity` vectors on `sphere`, `box`, and `mesh` primitives, shifting rays in world space by `-velocity * ray.time` (also propagated to shadow and bounce rays).
+
+4. Simple Motion Blur (0.5 marks)
+   - Added `motion_blur` and per-object/node `velocity` vectors on spheres, boxes, and meshes, shifting rays by `-velocity * ray.time` across primary, bounce, and shadow rays.
    - Test scene: `scenes/MotionBlur.json` -> `out/MotionBlur.png`
-5. **Environment Maps (`1.0`)**
-   - Supports equirectangular `env_map` textures and `env_power` scaling with bilinear filtering on ray misses (`textures/env_sky.png`).
+
+5. Environment Maps (1.0 mark)
+   - Added `env_map` and `env_power` for bilinear equirectangular sphere-map lookup on ray misses using `textures/env_sky.png`.
    - Test scene: `scenes/EnvMap.json` -> `out/EnvMap.png`
-6. **Texture-Mapped Meshes (`1.0`)**
-   - Loads per-vertex UVs via `trimesh` into `meshes_uvs` and interpolates them across triangles using barycentric weights derived from the edge cross products in `intersectMesh`.
+
+6. Texture-Mapped Meshes (1.0 mark)
+   - Loads per-vertex UVs with `trimesh` into `meshes_uvs` and interpolates them in `intersectMesh` via barycentric coordinates.
    - Test scene: `scenes/TexturedMesh.json` (`meshes/uv_cube.obj`, `meshes/uv_torus.obj`, `textures/uv_test.png`) -> `out/TexturedMesh.png`
-7. **Perlin Noise & Bump Mapping (`1.0`)**
-   - Materials support `noise_type` (`"fbm"`, `"marble"`, `"wood"`), `noise_scale`, `noise_colour`, and `bump_strength` using 3D bit-hashed Perlin / 4-octave fBm noise and tangent-projected finite-difference normal perturbation.
+
+7. Perlin Noise and Bump Maps (1.0 mark)
+   - Added `noise_type` (`"fbm"`, `"marble"`, `"wood"`), `noise_scale`, `noise_colour`, and `bump_strength` using 3D gradient noise (4-octave fBm) and finite-difference normal perturbation.
    - Test scene: `scenes/PerlinNoise.json` -> `out/PerlinNoise.png`
-8. **Path Tracing + Emission Materials (`2.0`)**
-   - Supports `path_tracing: true` and material `emission` with cosine-weighted hemisphere sampling and Russian Roulette path termination (depth >= 3).
+
+8. Path Tracing and Emission Materials (2.0 marks)
+   - Added `path_tracing` mode and `emission` materials with cosine-weighted hemisphere sampling and Russian roulette termination starting at depth 3.
    - Test scene: `scenes/PathTracingCornell.json` -> `out/PathTracingCornell.png`

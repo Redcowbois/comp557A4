@@ -81,6 +81,7 @@ class Camera:
 		u_val = self.left + (self.right - self.left) * (x + offset_x) / self.width
 		v_val = self.bottom + (self.top - self.bottom) * (y + offset_y) / self.height
 
+		# Direction vector: s - e = u * u_basis + v * v_basis - d * w_basis
 		direction = tm.normalize(u_val * self.u + v_val * self.v - self.distance_to_plane * self.w)
 		origin = self.eye_position
 
