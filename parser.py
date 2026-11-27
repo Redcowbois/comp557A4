@@ -46,7 +46,8 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
     cam_up = glm.vec3(data["camera"]["up"])
     cam_fovy = data["camera"]["fovy"]
     cam_aperture = float(data["camera"].get("aperture", 0.0))
-    cam_focal = float(data["camera"].get("focal_distance", 1.0))
+    default_focal = float(glm.length(cam_lookat - cam_pos))
+    cam_focal = float(data["camera"].get("focal_distance", default_focal))
     motion_blur = bool(data.get("motion_blur", data["camera"].get("motion_blur", False)))
     camera = Camera(width, height, cam_pos, cam_lookat, cam_up, cam_fovy, jitter, samples, cam_aperture, cam_focal, motion_blur)
 
