@@ -123,12 +123,13 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         mat_noise_colour = tm.vec3(material.get("noise_colour", [0, 0, 0]))
         mat_bump = float(material.get("bump_strength", 0.0))
         mat_emission = tm.vec3(material.get("emission", [0, 0, 0]))
+        mat_fresnel = 1 if material.get("fresnel", False) else 0
         material_id_by_name[mat_name] = len(materials)  
         materials.append(Material(
             mat_texture_id, mat_diffuse, mat_specular, mat_shininess,
             mat_reflectivity, mat_transmission, mat_ior,
             mat_noise_type, mat_noise_scale, mat_noise_colour, mat_bump,
-            mat_emission,
+            mat_emission, mat_fresnel,
         ))
 
     # load geometires

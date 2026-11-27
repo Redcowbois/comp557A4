@@ -185,29 +185,41 @@ class Scene:
 
                     sample_colour += throughput * mat.emission
 
+                    n = n_out
+                    cos_i = -tm.dot(d, n)
+                    entering = 1
+                    if cos_i < 0.0:
+                        n = -n_out
+                        cos_i = -cos_i
+                        entering = 0
+
+                    do_fresnel_opaque = 0
+                    if mat.transmission == 0.0 and mat.fresnel == 1:
+                        r0 = (1.0 - mat.ior) / (1.0 + mat.ior)
+                        r0 = r0 * r0
+                        f_r = r0 + (1.0 - r0) * tm.pow(ti.max(1.0 - cos_i, 0.0), 5.0)
+                        if ti.random() < f_r:
+                            do_fresnel_opaque = 1
+
                     # Single direct-lighting call site keeps kernel inlining compact
                     direct_weight = 0.0
                     if pt == 0:
-                        direct_weight = 1.0
                         if mat.transmission > 0.0:
                             direct_weight = 1.0 - mat.transmission
+                        elif do_fresnel_opaque == 1:
+                            direct_weight = 0.0
                         elif mat.reflectivity > 0.0:
                             direct_weight = 1.0 - mat.reflectivity
-                    elif self.nb_lights[None] > 0 and mat.transmission == 0.0:
+                        else:
+                            direct_weight = 1.0
+                    elif self.nb_lights[None] > 0 and mat.transmission == 0.0 and do_fresnel_opaque == 0:
                         direct_weight = 1.0 - mat.reflectivity
 
                     if direct_weight > 0.0:
                         sample_colour += throughput * direct_weight * self.compute_shading(intersect, cur_ray)
 
                     if mat.transmission > 0.0:
-                        n = n_out
-                        eta = 1.0 / mat.ior
-                        cos_i = -tm.dot(d, n)
-                        if cos_i < 0.0:
-                            n = -n_out
-                            eta = mat.ior
-                            cos_i = -tm.dot(d, n)
-
+                        eta = 1.0 / mat.ior if entering == 1 else mat.ior
                         k = 1.0 - eta * eta * (1.0 - cos_i * cos_i)
 
                         r0 = (1.0 - mat.ior) / (1.0 + mat.ior)
@@ -226,21 +238,16 @@ class Scene:
                             sqrt_k = tm.sqrt(ti.max(k, 0.0))
                             t_dir = tm.normalize(eta * d + (eta * cos_i - sqrt_k) * n)
                             cur_ray = Ray(intersect.position - shadow_epsilon * n, t_dir, cur_ray.time)
-                            throughput *= mat.diffuse
+                            if entering == 1:
+                                throughput *= mat.diffuse
 
                         throughput *= mat.transmission
-                    elif mat.reflectivity > 0.0 and (pt == 0 or ti.random() < mat.reflectivity):
-                        n = n_out
-                        if tm.dot(d, n) > 0.0:
-                            n = -n_out
+                    elif do_fresnel_opaque == 1 or (mat.reflectivity > 0.0 and (pt == 0 or ti.random() < mat.reflectivity)):
                         r_dir = tm.normalize(d - 2.0 * tm.dot(d, n) * n)
                         cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir, cur_ray.time)
-                        if pt == 0:
+                        if do_fresnel_opaque == 0 and pt == 0:
                             throughput *= mat.reflectivity
                     elif pt == 1:
-                        n = n_out
-                        if tm.dot(d, n) > 0.0:
-                            n = -n_out
                         bounce_dir = self.sample_cosine_hemisphere(n)
                         cur_ray = Ray(intersect.position + shadow_epsilon * n, bounce_dir, cur_ray.time)
                         throughput *= self.eval_albedo(mat, intersect)
