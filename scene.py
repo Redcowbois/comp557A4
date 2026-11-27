@@ -159,6 +159,8 @@ class Scene:
                     alive = 0
                 else:
                     mat = self.material_field[intersect.mat]
+                    if mat.bump_strength > 0.0:
+                        intersect.normal = self.perturb_normal(mat, intersect)
                     d = tm.normalize(cur_ray.direction)
                     n_out = tm.normalize(intersect.normal)
 
@@ -252,12 +254,7 @@ class Scene:
         sample_colour = tm.vec3(0, 0, 0)
 
         material = self.material_field[intersect.mat]
-
-        kd = material.diffuse
-        if material.texture_id != -1:
-            u = intersect.texture_coords.x
-            v = intersect.texture_coords.y
-            kd *= self.getTextureColour( material.texture_id, u, v )
+        kd = self.eval_albedo(material, intersect)
 
         # Ambient shading
         sample_colour += self.ambient * kd
@@ -339,4 +336,94 @@ class Scene:
         c0 = c00 * (1.0 - tx) + c10 * tx
         c1 = c01 * (1.0 - tx) + c11 * tx
         return (c0 * (1.0 - ty) + c1 * ty) * self.env_power[None]
+
+    @ti.func
+    def fade(self, t: float) -> float:
+        return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+    @ti.func
+    def grad3(self, ix: ti.i32, iy: ti.i32, iz: ti.i32, dx: float, dy: float, dz: float) -> float:
+        h = ti.cast(ix, ti.u32) * ti.u32(374761393) + ti.cast(iy, ti.u32) * ti.u32(668265263) + ti.cast(iz, ti.u32) * ti.u32(2147483647)
+        h = (h ^ (h >> ti.u32(13))) * ti.u32(1274126177)
+        h = h ^ (h >> ti.u32(16))
+        idx = ti.cast(h & ti.u32(15), ti.i32)
+        u = dx if idx < 8 else dy
+        v = dy if idx < 4 else (dx if (idx == 12 or idx == 14) else dz)
+        su = u if (idx & 1) == 0 else -u
+        sv = v if (idx & 2) == 0 else -v
+        return su + sv
+
+    @ti.func
+    def perlin3(self, p: tm.vec3) -> float:
+        ix = ti.cast(tm.floor(p.x), ti.i32)
+        iy = ti.cast(tm.floor(p.y), ti.i32)
+        iz = ti.cast(tm.floor(p.z), ti.i32)
+        fx = p.x - tm.floor(p.x)
+        fy = p.y - tm.floor(p.y)
+        fz = p.z - tm.floor(p.z)
+
+        ux = self.fade(fx)
+        uy = self.fade(fy)
+        uz = self.fade(fz)
+
+        n000 = self.grad3(ix,     iy,     iz,     fx,       fy,       fz)
+        n100 = self.grad3(ix + 1, iy,     iz,     fx - 1.0, fy,       fz)
+        n010 = self.grad3(ix,     iy + 1, iz,     fx,       fy - 1.0, fz)
+        n110 = self.grad3(ix + 1, iy + 1, iz,     fx - 1.0, fy - 1.0, fz)
+        n001 = self.grad3(ix,     iy,     iz + 1, fx,       fy,       fz - 1.0)
+        n101 = self.grad3(ix + 1, iy,     iz + 1, fx - 1.0, fy,       fz - 1.0)
+        n011 = self.grad3(ix,     iy + 1, iz + 1, fx,       fy - 1.0, fz - 1.0)
+        n111 = self.grad3(ix + 1, iy + 1, iz + 1, fx - 1.0, fy - 1.0, fz - 1.0)
+
+        nx00 = n000 + ux * (n100 - n000)
+        nx10 = n010 + ux * (n110 - n010)
+        nx01 = n001 + ux * (n101 - n001)
+        nx11 = n011 + ux * (n111 - n011)
+        nxy0 = nx00 + uy * (nx10 - nx00)
+        nxy1 = nx01 + uy * (nx11 - nx01)
+        return nxy0 + uz * (nxy1 - nxy0)
+
+    @ti.func
+    def fbm3(self, p: tm.vec3) -> float:
+        total = 0.0
+        amp = 0.5
+        freq = 1.0
+        ti.loop_config(serialize=True)
+        for _ in range(4):
+            total += amp * self.perlin3(p * freq)
+            freq *= 2.0
+            amp *= 0.5
+        return total
+
+    @ti.func
+    def eval_albedo(self, mat: Material, intersect: Intersection) -> tm.vec3:
+        kd = mat.diffuse
+        if mat.texture_id != -1:
+            kd *= self.getTextureColour(mat.texture_id, intersect.texture_coords.x, intersect.texture_coords.y)
+        if mat.noise_type > 0:
+            p = intersect.position * mat.noise_scale
+            t = 0.0
+            if mat.noise_type == 1:
+                t = ti.min(ti.max(0.5 + 0.5 * self.fbm3(p), 0.0), 1.0)
+            elif mat.noise_type == 2:
+                t = 0.5 + 0.5 * tm.sin(p.x * 3.0 + 5.0 * self.fbm3(p))
+            else:
+                ring = tm.length(tm.vec2(p.x, p.z)) * 4.0 + 1.5 * self.fbm3(p)
+                t = ring - tm.floor(ring)
+            kd = kd * (1.0 - t) + mat.noise_colour * t
+        return kd
+
+    @ti.func
+    def perturb_normal(self, mat: Material, intersect: Intersection) -> tm.vec3:
+        n = tm.normalize(intersect.normal)
+        p = intersect.position * mat.noise_scale
+        eps = 0.02
+        n0 = self.fbm3(p)
+        grad = tm.vec3(
+            (self.fbm3(p + tm.vec3(eps, 0.0, 0.0)) - n0) / eps,
+            (self.fbm3(p + tm.vec3(0.0, eps, 0.0)) - n0) / eps,
+            (self.fbm3(p + tm.vec3(0.0, 0.0, eps)) - n0) / eps,
+        )
+        grad_tan = grad - tm.dot(grad, n) * n
+        return tm.normalize(n - mat.bump_strength * grad_tan)
     

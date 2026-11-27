@@ -1,0 +1,62 @@
+{
+  "resolution": [960, 540],
+  "AA_jitter": true,
+  "AA_samples": 32,
+  "ambient": [0.15, 0.15, 0.15],
+  "camera": {
+    "position": [0.0, 2.4, 7.2],
+    "lookAt": [0.0, 0.9, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fovy": 45.0
+  },
+  "materials": [
+    {
+      "name": "floor_fbm",
+      "diffuse": [0.22, 0.25, 0.28],
+      "noise_type": "fbm",
+      "noise_scale": 1.2,
+      "noise_colour": [0.65, 0.68, 0.72],
+      "specular": [0.15, 0.15, 0.15],
+      "shininess": 12
+    },
+    {
+      "name": "marble",
+      "diffuse": [0.95, 0.94, 0.92],
+      "noise_type": "marble",
+      "noise_scale": 2.2,
+      "noise_colour": [0.18, 0.25, 0.35],
+      "specular": [0.7, 0.7, 0.7],
+      "shininess": 64
+    },
+    {
+      "name": "bumped_gold",
+      "diffuse": [0.9, 0.65, 0.18],
+      "noise_type": "fbm",
+      "noise_scale": 4.5,
+      "noise_colour": [0.75, 0.45, 0.1],
+      "bump_strength": 0.35,
+      "specular": [0.85, 0.75, 0.4],
+      "shininess": 48
+    },
+    {
+      "name": "wood_box",
+      "diffuse": [0.55, 0.3, 0.12],
+      "noise_type": "wood",
+      "noise_scale": 2.5,
+      "noise_colour": [0.28, 0.13, 0.05],
+      "bump_strength": 0.12,
+      "specular": [0.3, 0.2, 0.1],
+      "shininess": 20
+    }
+  ],
+  "objects": [
+    { "name": "floor", "type": "plane", "normal": [0.0, 1.0, 0.0], "position": [0.0, 0.0, 0.0], "material": "floor_fbm" },
+    { "name": "marble_sphere", "type": "sphere", "radius": 1.05, "position": [-2.1, 1.05, 0.0], "material": "marble" },
+    { "name": "bumped_sphere", "type": "sphere", "radius": 1.05, "position": [0.0, 1.05, 0.2], "material": "bumped_gold" },
+    { "name": "wood_cube", "type": "box", "min": [-0.8, 0.0, -0.8], "max": [0.8, 1.6, 0.8], "position": [2.2, 0.0, -0.2], "rotation": [0, -25, 0], "material": "wood_box" }
+  ],
+  "lights": [
+    { "name": "key", "type": "point", "position": [5, 8, 7], "colour": [1.0, 0.98, 0.92], "attenuation": [1, 0, 0], "power": 180 },
+    { "name": "fill", "type": "directional", "direction": [-0.6, 0.8, 0.4], "colour": [0.3, 0.35, 0.4] }
+  ]
+}

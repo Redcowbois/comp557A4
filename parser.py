@@ -116,8 +116,18 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         mat_reflectivity = 0.0 if "reflectivity" not in material else float(material["reflectivity"])
         mat_transmission = 0.0 if "transmission" not in material else float(material["transmission"])
         mat_ior = 1.5 if "ior" not in material else float(material["ior"])
+        noise_map = {"none": 0, "fbm": 1, "marble": 2, "wood": 3}
+        raw_noise = material.get("noise_type", 0)
+        mat_noise_type = noise_map.get(raw_noise, 0) if isinstance(raw_noise, str) else int(raw_noise)
+        mat_noise_scale = float(material.get("noise_scale", 1.0))
+        mat_noise_colour = tm.vec3(material.get("noise_colour", [0, 0, 0]))
+        mat_bump = float(material.get("bump_strength", 0.0))
         material_id_by_name[mat_name] = len(materials)  
-        materials.append(Material(mat_texture_id, mat_diffuse, mat_specular, mat_shininess, mat_reflectivity, mat_transmission, mat_ior))
+        materials.append(Material(
+            mat_texture_id, mat_diffuse, mat_specular, mat_shininess,
+            mat_reflectivity, mat_transmission, mat_ior,
+            mat_noise_type, mat_noise_scale, mat_noise_colour, mat_bump,
+        ))
 
     # load geometires
     objects = {"sphere": [],

@@ -41,6 +41,10 @@ class Material:
     reflectivity: float # mirror reflection weight [0, 1]
     transmission: float # refractive transmission weight [0, 1]
     ior: float          # index of refraction (e.g., 1.5 for glass)
+    noise_type: int     # 0: none, 1: fbm, 2: marble, 3: wood
+    noise_scale: float
+    noise_colour: tm.vec3
+    bump_strength: float
 
 @ti.dataclass
 class Light:
