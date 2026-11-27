@@ -45,6 +45,7 @@ class Material:
     noise_scale: float
     noise_colour: tm.vec3
     bump_strength: float
+    emission: tm.vec3
 
 @ti.dataclass
 class Light:

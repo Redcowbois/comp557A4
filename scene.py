@@ -42,6 +42,7 @@ class Scene:
 
         self.env_map_id = ti.field(dtype=int, shape=())
         self.env_power = ti.field(dtype=float, shape=())
+        self.path_tracing = ti.field(dtype=int, shape=())
 
         self.image = ti.Vector.field( n=3, dtype=float, shape=(512, 700) )
 
@@ -60,11 +61,13 @@ class Scene:
             env_map_id: int = -1,
             env_power: float = 1.0,
             meshes_uvs: np.array = None,
+            path_tracing: bool = False,
     ):
         self.camera = camera
         self.ambient = ambient  # ambient lighting
         self.env_map_id[None] = env_map_id
         self.env_power[None] = env_power
+        self.path_tracing[None] = 1 if path_tracing else 0
         
         print("Texture data shape:", texture_data.shape, "field shape:", self.texture_data.shape)
 
@@ -143,11 +146,27 @@ class Scene:
         print("Scene loaded into Scene object.")
 
     @ti.func
+    def sample_cosine_hemisphere(self, n: tm.vec3) -> tm.vec3:
+        u1 = ti.random()
+        u2 = ti.random()
+        r = tm.sqrt(u1)
+        phi = 2.0 * tm.pi * u2
+        x = r * tm.cos(phi)
+        y = r * tm.sin(phi)
+        z = tm.sqrt(ti.max(0.0, 1.0 - u1))
+
+        up = tm.vec3(0.0, 1.0, 0.0) if ti.abs(n.y) < 0.999 else tm.vec3(1.0, 0.0, 0.0)
+        t = tm.normalize(tm.cross(up, n))
+        b = tm.cross(n, t)
+        return tm.normalize(t * x + b * y + n * z)
+
+    @ti.func
     def trace_ray(self, ray: Ray) -> tm.vec3:
         sample_colour = tm.vec3(0, 0, 0)
         throughput = tm.vec3(1, 1, 1)
         cur_ray = ray
         alive = 1
+        pt = self.path_tracing[None]
 
         ti.loop_config(serialize=True)
         for depth in range(8):
@@ -164,14 +183,21 @@ class Scene:
                     d = tm.normalize(cur_ray.direction)
                     n_out = tm.normalize(intersect.normal)
 
-                    local_weight = 1.0
-                    if mat.transmission > 0.0:
-                        local_weight = 1.0 - mat.transmission
-                    elif mat.reflectivity > 0.0:
-                        local_weight = 1.0 - mat.reflectivity
+                    sample_colour += throughput * mat.emission
 
-                    if local_weight > 0.0:
-                        sample_colour += throughput * local_weight * self.compute_shading(intersect, cur_ray)
+                    # Single direct-lighting call site keeps kernel inlining compact
+                    direct_weight = 0.0
+                    if pt == 0:
+                        direct_weight = 1.0
+                        if mat.transmission > 0.0:
+                            direct_weight = 1.0 - mat.transmission
+                        elif mat.reflectivity > 0.0:
+                            direct_weight = 1.0 - mat.reflectivity
+                    elif self.nb_lights[None] > 0 and mat.transmission == 0.0:
+                        direct_weight = 1.0 - mat.reflectivity
+
+                    if direct_weight > 0.0:
+                        sample_colour += throughput * direct_weight * self.compute_shading(intersect, cur_ray)
 
                     if mat.transmission > 0.0:
                         n = n_out
@@ -203,18 +229,33 @@ class Scene:
                             throughput *= mat.diffuse
 
                         throughput *= mat.transmission
-                    elif mat.reflectivity > 0.0:
+                    elif mat.reflectivity > 0.0 and (pt == 0 or ti.random() < mat.reflectivity):
                         n = n_out
                         if tm.dot(d, n) > 0.0:
                             n = -n_out
                         r_dir = tm.normalize(d - 2.0 * tm.dot(d, n) * n)
                         cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir, cur_ray.time)
-                        throughput *= mat.reflectivity
+                        if pt == 0:
+                            throughput *= mat.reflectivity
+                    elif pt == 1:
+                        n = n_out
+                        if tm.dot(d, n) > 0.0:
+                            n = -n_out
+                        bounce_dir = self.sample_cosine_hemisphere(n)
+                        cur_ray = Ray(intersect.position + shadow_epsilon * n, bounce_dir, cur_ray.time)
+                        throughput *= self.eval_albedo(mat, intersect)
                     else:
                         alive = 0
 
-                    if ti.max(throughput.x, ti.max(throughput.y, throughput.z)) < 1e-4:
+                    max_tp = ti.max(throughput.x, ti.max(throughput.y, throughput.z))
+                    if max_tp < 1e-4:
                         alive = 0
+                    elif pt == 1 and depth >= 3:
+                        p_rr = ti.min(max_tp, 0.95)
+                        if ti.random() > p_rr:
+                            alive = 0
+                        else:
+                            throughput /= p_rr
 
         return sample_colour
 
@@ -256,8 +297,9 @@ class Scene:
         material = self.material_field[intersect.mat]
         kd = self.eval_albedo(material, intersect)
 
-        # Ambient shading
-        sample_colour += self.ambient * kd
+        # Ambient shading (skipped in path tracing where GI provides indirect fill)
+        if self.path_tracing[None] == 0:
+            sample_colour += self.ambient * kd
 
         intersect.normal = tm.normalize(intersect.normal)
 

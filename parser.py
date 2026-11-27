@@ -122,11 +122,13 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         mat_noise_scale = float(material.get("noise_scale", 1.0))
         mat_noise_colour = tm.vec3(material.get("noise_colour", [0, 0, 0]))
         mat_bump = float(material.get("bump_strength", 0.0))
+        mat_emission = tm.vec3(material.get("emission", [0, 0, 0]))
         material_id_by_name[mat_name] = len(materials)  
         materials.append(Material(
             mat_texture_id, mat_diffuse, mat_specular, mat_shininess,
             mat_reflectivity, mat_transmission, mat_ior,
             mat_noise_type, mat_noise_scale, mat_noise_colour, mat_bump,
+            mat_emission,
         ))
 
     # load geometires
@@ -158,6 +160,7 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
     env_map_name = data.get("env_map", None)
     env_map_id = texture_id_by_name[env_map_name] if env_map_name in texture_id_by_name else -1
     env_power = float(data.get("env_power", 1.0))
+    path_tracing = bool(data.get("path_tracing", False))
 
     scene.load( camera,  
                 ambient, 
@@ -170,7 +173,8 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
                 scene_meshes_faces,
                 env_map_id,
                 env_power,
-                scene_meshes_uvs )  
+                scene_meshes_uvs,
+                path_tracing )  
 
 def mat4_glm_to_ti( M_glm: glm.mat4 ) -> tm.mat4:
     return tm.mat4( glm.transpose(M_glm).to_list() )
