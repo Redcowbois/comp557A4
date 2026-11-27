@@ -19,13 +19,13 @@ Explain decisions you made in writing the code.
 ## Additional Features (Section 9)
 
 1. **Mirror / Fresnel Reflection & Refraction (`0.5 + 0.5 = 1.0`)**
-   - Materials support `reflectivity`, `transmission`, and `ior` (Schlick Fresnel with total internal reflection and stochastic reflection/refraction sampling).
+   - Materials support `reflectivity`, `fresnel` (Schlick Fresnel on opaque surfaces), `transmission`, and `ior` (Schlick Fresnel with total internal reflection, entry-only tinting, and stochastic reflection/refraction sampling).
    - Test scene: `scenes/ReflectionRefraction.json` -> `out/ReflectionRefraction.png`
 2. **Single AABB Mesh Culling (`0.5`)**
-   - Precomputes local-space `(bbox_min, bbox_max)` per mesh and performs a slab test in `intersectMesh` before scanning triangles. On `scenes/BunnyMesh.json` (`-ti vulkan -f 0.5`), total run time (including cold SPIR-V compile) dropped from `10.12s` to `9.43s`, with larger gains at higher sample counts and on CPU.
-   - Test scene: `scenes/BunnyMesh.json` -> `out/BunnyMesh.png`
+   - Precomputes local-space `(bbox_min, bbox_max)` per mesh and performs a slab test in `intersectMesh` before scanning triangles. On `scenes/BigMeshAABB.json` (14,400-triangle torus, 8 passes at `-ti vulkan -f 0.5` post-compile), render time dropped from `0.984s` to `0.183s` (**5.38x speedup**).
+   - Test scenes: `scenes/BigMeshAABB.json` -> `out/BigMeshAABB.png`, `scenes/BunnyMesh.json` -> `out/BunnyMesh.png`
 3. **Depth of Field Blur (`1.0`)**
-   - Camera supports `aperture` and `focal_distance`, jittering ray origins uniformly over a thin-lens disk aimed at the flat focal plane.
+   - Camera supports `aperture` and `focal_distance` (defaults to `lookAt` distance), jittering ray origins uniformly over a thin-lens disk aimed at the flat focal plane.
    - Test scene: `scenes/DOF.json` -> `out/DOF.png`
 4. **Simple Motion Blur (`0.5`)**
    - Supports `motion_blur: true` and per-object `velocity` vectors on `sphere`, `box`, and `mesh` primitives, shifting rays in world space by `-velocity * ray.time` (also propagated to shadow and bounce rays).
