@@ -198,7 +198,7 @@ def load_geometry_transformation_matrix(geometry, M_parent: tm.mat4) -> (tm.mat4
     M_inv = glm.inverse(M)
     return mat4_glm_to_ti(M), mat4_glm_to_ti(M_inv)
 
-def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
+def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4, vel_parent: tm.vec3 = tm.vec3(0, 0, 0)):
     # NOTE: This is not the prettiest way to track the mesh data
     global meshes_total_nb_verts, meshes_total_nb_faces, scene_meshes_verts, scene_meshes_faces, scene_meshes_uvs
 
@@ -211,7 +211,7 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
     else:
         material_id = material_id_by_name[material_name]
 
-    vel = tm.vec3(geometry.get("velocity", [0, 0, 0]))
+    vel = vel_parent + tm.vec3(geometry.get("velocity", [0, 0, 0]))
 
     if type == "sphere":
         g_radius = geometry.get("radius",1)
@@ -254,19 +254,20 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
         print("Unkown object type", type, ", skipping initialization")
         return None
     
-def load_node(geometry, material_id_by_name, node_by_name, M_parent: tm.mat4 ):
-    M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)    
+def load_node(geometry, material_id_by_name, node_by_name, M_parent: tm.mat4, vel_parent: tm.vec3 = tm.vec3(0, 0, 0)):
+    M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
+    vel = vel_parent + tm.vec3(geometry.get("velocity", [0, 0, 0]))
     # For this node, keep a list of all the childern objects
     objects = []
     node_by_name[geometry["name"]] = []
     
     for child in geometry["children"]:
         if child["type"] != "node" and child["type"] != "instance":
-            g = load_geometry(child, material_id_by_name, M)
+            g = load_geometry(child, material_id_by_name, M, vel)
             objects.append((child["type"], g))  # each geometry is stored as a tuple (type, object)
             node_by_name[geometry["name"]] += objects
         elif child["type"] == "node":
-            objects += load_node(child, material_id_by_name, node_by_name, M)
+            objects += load_node(child, material_id_by_name, node_by_name, M, vel)
             node_by_name[geometry["name"]] += objects
         elif child["type"] == "instance":
             print("Instances are not allowed inside nodes, must be defined at root level")
@@ -277,19 +278,20 @@ def load_node(geometry, material_id_by_name, node_by_name, M_parent: tm.mat4 ):
 
 def load_instance(geometry, node_by_name):
     # instances are loaded off the root, so will have an identiy matrix as parent
-    M, M_inv = load_geometry_transformation_matrix(geometry, tm.mat4( np.eye(4) ) ) 
+    M, M_inv = load_geometry_transformation_matrix(geometry, tm.mat4( np.eye(4) ) )
+    vel_inst = tm.vec3(geometry.get("velocity", [0, 0, 0]))
     objects = []
     node = node_by_name[geometry["ref"]]
     for obj_type, obj in node:
         if obj is not None:
             if obj_type == "sphere":
-                new_obj = geom.Sphere(obj.material_id, obj.radius, M @ obj.M, obj.M_inv @ M_inv, obj.velocity)
+                new_obj = geom.Sphere(obj.material_id, obj.radius, M @ obj.M, obj.M_inv @ M_inv, obj.velocity + vel_inst)
             elif obj_type == "plane":
                 new_obj = geom.Plane(obj.material_id, obj.normal, M @ obj.M, obj.M_inv @ M_inv)
             elif obj_type == "box":
-                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv, obj.velocity)
+                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv, obj.velocity + vel_inst)
             elif obj_type == "mesh":
-                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max, obj.velocity, obj.has_uv)
+                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max, obj.velocity + vel_inst, obj.has_uv)
             objects.append((obj_type, new_obj))
 
     return objects
