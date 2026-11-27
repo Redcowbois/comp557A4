@@ -1,0 +1,27 @@
+{
+  "resolution": [960, 540],
+  "AA_jitter": true,
+  "AA_samples": 8,
+  "ambient": [0.12, 0.12, 0.12],
+  "camera": {
+    "position": [0.0, 2.8, 7.5],
+    "lookAt": [0.0, 0.5, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fovy": 45.0
+  },
+  "textures": [
+    { "name": "checker", "filepath": "./textures/blue-green-2x2.png" }
+  ],
+  "materials": [
+    { "name": "bg", "texture": "checker", "specular": [0.3, 0.3, 0.3], "shininess": 16 },
+    { "name": "gold", "diffuse": [0.95, 0.72, 0.18], "specular": [0.9, 0.85, 0.5], "shininess": 48 }
+  ],
+  "objects": [
+    { "name": "floor", "type": "plane", "normal": [0.0, 1.0, 0.0], "position": [0.0, -0.5, 0.0], "material": "bg" },
+    { "name": "big_torus", "type": "mesh", "filepath": "./meshes/highres_torus.obj", "position": [0.0, 0.6, 0.0], "rotation": [35, 25, 0], "scale": 1.15, "material": "gold" }
+  ],
+  "lights": [
+    { "name": "key", "type": "point", "position": [4, 8, 6], "colour": [1.0, 1.0, 1.0], "attenuation": [1, 0, 0], "power": 150 },
+    { "name": "fill", "type": "point", "position": [-5, 5, 3], "colour": [0.6, 0.75, 1.0], "attenuation": [1, 0, 0], "power": 80 }
+  ]
+}

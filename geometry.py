@@ -131,21 +131,22 @@ def intersectAABox(aabox: AABox, ray: Ray, t_min: float, t_max: float) -> Inters
     p = local_ray.origin
     d = local_ray.direction
 
-    # Compute t intervals for x slab
-    tx_min = (aabox.minpos.x - p.x) / d.x
-    tx_max = (aabox.maxpos.x - p.x) / d.x
+    dx = d.x if ti.abs(d.x) > 1e-12 else (1e-12 if d.x >= 0.0 else -1e-12)
+    dy = d.y if ti.abs(d.y) > 1e-12 else (1e-12 if d.y >= 0.0 else -1e-12)
+    dz = d.z if ti.abs(d.z) > 1e-12 else (1e-12 if d.z >= 0.0 else -1e-12)
+
+    tx_min = (aabox.minpos.x - p.x) / dx
+    tx_max = (aabox.maxpos.x - p.x) / dx
     tx_entry = ti.min(tx_min, tx_max)
     tx_exit = ti.max(tx_min, tx_max)
 
-    # Compute t intervals for y slab
-    ty_min = (aabox.minpos.y - p.y) / d.y
-    ty_max = (aabox.maxpos.y - p.y) / d.y
+    ty_min = (aabox.minpos.y - p.y) / dy
+    ty_max = (aabox.maxpos.y - p.y) / dy
     ty_entry = ti.min(ty_min, ty_max)
     ty_exit = ti.max(ty_min, ty_max)
 
-    # Compute t intervals for z slab
-    tz_min = (aabox.minpos.z - p.z) / d.z
-    tz_max = (aabox.maxpos.z - p.z) / d.z
+    tz_min = (aabox.minpos.z - p.z) / dz
+    tz_max = (aabox.maxpos.z - p.z) / dz
     tz_entry = ti.min(tz_min, tz_max)
     tz_exit = ti.max(tz_min, tz_max)
 
