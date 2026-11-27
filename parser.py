@@ -213,8 +213,9 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
             scene_meshes_faces[meshes_total_nb_faces + i] = np.array((faces[i, 0] + meshes_total_nb_verts,
                                                                       faces[i, 1] + meshes_total_nb_verts,
                                                                       faces[i, 2] + meshes_total_nb_verts))
-        # NOTE: an opportunity to transform the verts of the mesh rather than transforming the ray later
-        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv)
+        bmin = tm.vec3((verts.min(axis=0) - 1e-4).tolist())
+        bmax = tm.vec3((verts.max(axis=0) + 1e-4).tolist())
+        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv, bmin, bmax)
         meshes_total_nb_verts += len(verts)
         meshes_total_nb_faces += len(faces)
         return mesh
@@ -251,13 +252,13 @@ def load_instance(geometry, node_by_name):
     for obj_type, obj in node:
         if obj is not None:
             if obj_type == "sphere":
-                new_obj = geom.Sphere(obj.material_id, obj.position, obj.radius, M @ obj.M, obj.M_inv @ M_inv )                                      
+                new_obj = geom.Sphere(obj.material_id, obj.radius, M @ obj.M, obj.M_inv @ M_inv)
             elif obj_type == "plane":
-                new_obj = geom.Plane(obj.material_id, obj.position, obj.normal, M @ obj.M, obj.M_inv @ M_inv )            
+                new_obj = geom.Plane(obj.material_id, obj.normal, M @ obj.M, obj.M_inv @ M_inv)
             elif obj_type == "box":
-                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv )  
+                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv)
             elif obj_type == "mesh":
-                new_obj = geom.Mesh(obj.material_id, obj.vert_start, obj.nb_verts, obj.face_start, obj.nb_faces,  M @ obj.M, obj.M_inv @ M_inv )                          
+                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max)
             objects.append((obj_type, new_obj))
 
     return objects

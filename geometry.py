@@ -195,23 +195,37 @@ def intersectAABox(aabox: AABox, ray: Ray, t_min: float, t_max: float) -> Inters
 @ti.dataclass
 class Mesh:
     material_id: int
-    faces_ids_start: ti.i32  # index of the first face in the global face array
-    faces_ids_count: ti.i32  # number of faces in this mesh
+    faces_ids_start: ti.i32
+    faces_ids_count: ti.i32
     M: tm.mat4
     M_inv: tm.mat4
+    bbox_min: tm.vec3
+    bbox_max: tm.vec3
 
 @ti.func
-def intersectMesh(mesh: Mesh,                  # data for this mesh (start face and number of faces, etc.)
-                  meshes_verts: ti.template(), # all vertices (for all meshes)
-                  meshes_faces: ti.template(), # all faces (for all meshes)
+def hitAABB(bmin: tm.vec3, bmax: tm.vec3, p: tm.vec3, d: tm.vec3, t_min: float, t_max: float) -> bool:
+    tmin = t_min
+    tmax = t_max
+    for k in ti.static(range(3)):
+        safe_d = d[k] if ti.abs(d[k]) > 1e-12 else (1e-12 if d[k] >= 0.0 else -1e-12)
+        inv_d = 1.0 / safe_d
+        t0 = (bmin[k] - p[k]) * inv_d
+        t1 = (bmax[k] - p[k]) * inv_d
+        tmin = ti.max(tmin, ti.min(t0, t1))
+        tmax = ti.min(tmax, ti.max(t0, t1))
+    return tmax >= tmin
+
+@ti.func
+def intersectMesh(mesh: Mesh,
+                  meshes_verts: ti.template(),
+                  meshes_faces: ti.template(),
                   ray: Ray,
                   t_min: float,
                   t_max: float
 ) -> Intersection:
     
-    out_intersect = Intersection() # default is no intersection (is_hit = False)
+    out_intersect = Intersection()
 
-    # Objective 8: Implement ray-mesh intersection
     local_ray = changeRayFrame(ray, mesh.M_inv)
     p = local_ray.origin
     d = local_ray.direction
@@ -221,36 +235,34 @@ def intersectMesh(mesh: Mesh,                  # data for this mesh (start face 
     hit_normal = tm.vec3(0.0)
     is_hit = False
 
-    ti.loop_config(serialize=True)
-    for i in range(mesh.faces_ids_start, mesh.faces_ids_start + mesh.faces_ids_count):
-        face = meshes_faces[i]
-        a = meshes_verts[face[0]]
-        b = meshes_verts[face[1]]
-        c = meshes_verts[face[2]]
+    if hitAABB(mesh.bbox_min, mesh.bbox_max, p, d, t_min, t_max):
+        ti.loop_config(serialize=True)
+        for i in range(mesh.faces_ids_start, mesh.faces_ids_start + mesh.faces_ids_count):
+            face = meshes_faces[i]
+            a = meshes_verts[face[0]]
+            b = meshes_verts[face[1]]
+            c = meshes_verts[face[2]]
 
-        # Triangle edges and normal
-        ab = b - a
-        ac = c - a
-        n = tm.cross(ab, ac)
+            ab = b - a
+            ac = c - a
+            n = tm.cross(ab, ac)
 
-        denom = tm.dot(d, n)
-        # Ray-plane intersection
-        if ti.abs(denom) > 1e-6:
-            t = tm.dot(a - p, n) / denom
+            denom = tm.dot(d, n)
+            if ti.abs(denom) > 1e-6:
+                t = tm.dot(a - p, n) / denom
 
-            if t >= t_min and t < closest_t:
-                x = p + t * d
+                if t >= t_min and t < closest_t:
+                    x = p + t * d
 
-                # 3 half-spaces / CCW edge tests using cross product
-                c1 = tm.cross(b - a, x - a)
-                c2 = tm.cross(c - b, x - b)
-                c3 = tm.cross(a - c, x - c)
+                    c1 = tm.cross(b - a, x - a)
+                    c2 = tm.cross(c - b, x - b)
+                    c3 = tm.cross(a - c, x - c)
 
-                if tm.dot(c1, n) >= 0.0 and tm.dot(c2, n) >= 0.0 and tm.dot(c3, n) >= 0.0:
-                    is_hit = True
-                    closest_t = t
-                    hit_pos = x
-                    hit_normal = n
+                    if tm.dot(c1, n) >= 0.0 and tm.dot(c2, n) >= 0.0 and tm.dot(c3, n) >= 0.0:
+                        is_hit = True
+                        closest_t = t
+                        hit_pos = x
+                        hit_normal = n
 
     if is_hit:
         out_intersect.is_hit = True
