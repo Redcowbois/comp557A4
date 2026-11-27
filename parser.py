@@ -46,7 +46,8 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
     cam_fovy = data["camera"]["fovy"]
     cam_aperture = float(data["camera"].get("aperture", 0.0))
     cam_focal = float(data["camera"].get("focal_distance", 1.0))
-    camera = Camera(width, height, cam_pos, cam_lookat, cam_up, cam_fovy, jitter, samples, cam_aperture, cam_focal)
+    motion_blur = bool(data.get("motion_blur", data["camera"].get("motion_blur", False)))
+    camera = Camera(width, height, cam_pos, cam_lookat, cam_up, cam_fovy, jitter, samples, cam_aperture, cam_focal, motion_blur)
 
     # Loading ambient light
     ambient = tm.vec3(data.get("ambient", [0.1, 0.1, 0.1])) # set a reasonable default ambient light
@@ -186,10 +187,12 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
     else:
         material_id = material_id_by_name[material_name]
 
+    vel = tm.vec3(geometry.get("velocity", [0, 0, 0]))
+
     if type == "sphere":
         g_radius = geometry.get("radius",1)
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
-        return geom.Sphere(material_id, g_radius, M, M_inv)
+        return geom.Sphere(material_id, g_radius, M, M_inv, vel)
     elif type == "plane":
         g_normal = tm.vec3(geometry.get("normal",[0,1,0]))
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
@@ -198,7 +201,7 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
         minpos = tm.vec3(geometry.get("min",[-1,-1,-1]))
         maxpos = tm.vec3(geometry.get("max",[1,1,1]))
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
-        return geom.AABox(material_id, minpos, maxpos, M, M_inv)
+        return geom.AABox(material_id, minpos, maxpos, M, M_inv, vel)
     elif type == "mesh":
         g_path = geometry["filepath"]
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
@@ -217,7 +220,7 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
                                                                       faces[i, 2] + meshes_total_nb_verts))
         bmin = tm.vec3((verts.min(axis=0) - 1e-4).tolist())
         bmax = tm.vec3((verts.max(axis=0) + 1e-4).tolist())
-        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv, bmin, bmax)
+        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv, bmin, bmax, vel)
         meshes_total_nb_verts += len(verts)
         meshes_total_nb_faces += len(faces)
         return mesh
@@ -254,13 +257,13 @@ def load_instance(geometry, node_by_name):
     for obj_type, obj in node:
         if obj is not None:
             if obj_type == "sphere":
-                new_obj = geom.Sphere(obj.material_id, obj.radius, M @ obj.M, obj.M_inv @ M_inv)
+                new_obj = geom.Sphere(obj.material_id, obj.radius, M @ obj.M, obj.M_inv @ M_inv, obj.velocity)
             elif obj_type == "plane":
                 new_obj = geom.Plane(obj.material_id, obj.normal, M @ obj.M, obj.M_inv @ M_inv)
             elif obj_type == "box":
-                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv)
+                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv, obj.velocity)
             elif obj_type == "mesh":
-                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max)
+                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max, obj.velocity)
             objects.append((obj_type, new_obj))
 
     return objects

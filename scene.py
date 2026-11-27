@@ -179,11 +179,11 @@ class Scene:
 
                         if k < 0.0 or ti.random() < fresnel_r:
                             r_dir = tm.normalize(d - 2.0 * tm.dot(d, n) * n)
-                            cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir)
+                            cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir, cur_ray.time)
                         else:
                             sqrt_k = tm.sqrt(ti.max(k, 0.0))
                             t_dir = tm.normalize(eta * d + (eta * cos_i - sqrt_k) * n)
-                            cur_ray = Ray(intersect.position - shadow_epsilon * n, t_dir)
+                            cur_ray = Ray(intersect.position - shadow_epsilon * n, t_dir, cur_ray.time)
                             throughput *= mat.diffuse
 
                         throughput *= mat.transmission
@@ -192,7 +192,7 @@ class Scene:
                         if tm.dot(d, n) > 0.0:
                             n = -n_out
                         r_dir = tm.normalize(d - 2.0 * tm.dot(d, n) * n)
-                        cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir)
+                        cur_ray = Ray(intersect.position + shadow_epsilon * n, r_dir, cur_ray.time)
                         throughput *= mat.reflectivity
                     else:
                         alive = 0
@@ -272,7 +272,7 @@ class Scene:
 
             n_dot_l = tm.dot(intersect.normal, l_dir)
             if n_dot_l > 0.0:
-                shadow_ray = Ray(intersect.position + shadow_epsilon * intersect.normal, l_dir)
+                shadow_ray = Ray(intersect.position + shadow_epsilon * intersect.normal, l_dir, ray.time)
                 shadow_hit = self.intersect_scene(shadow_ray, 0.0, t_max_light)
                 if not shadow_hit.is_hit:
                     # Diffuse shading (Lambertian)

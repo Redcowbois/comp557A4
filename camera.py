@@ -6,7 +6,7 @@ import taichi.math as tm
 
 @ti.data_oriented
 class Camera:
-	def __init__(self, width, height, eye_position:glm.vec3, lookat:glm.vec3, up:glm.vec3, fovy, jitter:bool=False, samples:int=1, aperture:float=0.0, focal_distance:float=1.0) -> None:
+	def __init__(self, width, height, eye_position:glm.vec3, lookat:glm.vec3, up:glm.vec3, fovy, jitter:bool=False, samples:int=1, aperture:float=0.0, focal_distance:float=1.0, motion_blur:bool=False) -> None:
 		'''	Initialize the camera with given parameters.
 		Args:
 			width (int): width of the image in pixels
@@ -31,6 +31,7 @@ class Camera:
 		self.samples = samples
 		self.lens_radius = 0.5 * float(aperture)
 		self.focal_distance = float(focal_distance)
+		self.motion_blur = 1 if motion_blur else 0
 
 		# Objective 1: Compute camera frame basis vectors, and top bottom left right for ray generation
 		# w points opposite to the gaze direction (away from scene)
@@ -94,4 +95,8 @@ class Camera:
 			origin = self.eye_position + offset
 			direction = tm.normalize(focus_pt - origin)
 
-		return Ray(origin, direction)
+		ray_time = 0.0
+		if self.motion_blur == 1:
+			ray_time = ti.random()
+
+		return Ray(origin, direction, ray_time)

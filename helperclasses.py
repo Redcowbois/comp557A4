@@ -5,6 +5,7 @@ import taichi.math as tm
 class Ray:
     origin: tm.vec3
     direction: tm.vec3
+    time: float
 
 @ti.func
 def getRayDistance(ray: Ray, point: tm.vec3) -> float:
@@ -28,7 +29,7 @@ def changeRayFrame(ray: Ray, M: tm.mat4) -> Ray:
         new_orig_3 /= new_orig.w
     new_dir_3 = tm.vec3(new_dir.x, new_dir.y, new_dir.z)
 
-    return Ray(new_orig_3, new_dir_3)
+    return Ray(new_orig_3, new_dir_3, ray.time)
 
 
 @ti.dataclass
@@ -56,14 +57,6 @@ class Intersection: # All fields will be set to zero on creation, otherwise spec
     position: tm.vec3
     mat: int
     texture_coords: tm.vec3  # could be 2D (first 2 coords) or 3d texture coordinates 
-
-@ti.dataclass
-class BounceState:
-    origin: tm.vec3
-    direction: tm.vec3
-    throughput: tm.vec3
-    colour: tm.vec3
-    alive: int
 
 @ti.func
 def changeIntersectFrame(intersect: Intersection, M: tm.mat4, M_inv: tm.mat4) -> Intersection:

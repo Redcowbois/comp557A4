@@ -11,30 +11,16 @@ class Sphere:
     radius: float
     M: tm.mat4
     M_inv: tm.mat4
+    velocity: tm.vec3
 
 @ti.func
 def intersectSphere(sphere: Sphere, ray: Ray, t_min: float, t_max: float) -> Intersection:
-    ''' Ray-sphere intersection  
-    Args:
-        sphere (Sphere): sphere to intersect with
-        ray (Ray): ray in world space
-        t_min (float): minimum t value for valid intersection
-        t_max (float): maximum t value for valid intersection
-    Returns:
-        Intersection: intersection data (is_hit, t, normal, point, material)
-        
-        Note, nominally the intersection will be computed with the sphere
-        at the origin with the specified radius.  For a sphere away from 
-        the origin, the M and M_inv members of the Sphere class must be used to 
-        transform the ray into the sphere's local frame for intersection, and
-        likewise used to transform the resulting intersection data back to world space
-        (TODO: See Objective ?).
-    '''
+    hit = Intersection()
 
-    hit = Intersection() # default is no intersection (is_hit = False)
-
-    # Objective 2: Implement ray-sphere intersection
-    local_ray = changeRayFrame(ray, sphere.M_inv)
+    world_ray = ray
+    if ray.time != 0.0:
+        world_ray = Ray(ray.origin - sphere.velocity * ray.time, ray.direction, ray.time)
+    local_ray = changeRayFrame(world_ray, sphere.M_inv)
 
     p = local_ray.origin
     d = local_ray.direction
@@ -69,6 +55,8 @@ def intersectSphere(sphere: Sphere, ray: Ray, t_min: float, t_max: float) -> Int
             hit.normal = local_normal
             hit.mat = sphere.material_id
             hit = changeIntersectFrame(hit, sphere.M, sphere.M_inv)
+            if ray.time != 0.0:
+                hit.position += sphere.velocity * ray.time
 
     return hit
 
@@ -130,13 +118,16 @@ class AABox:
     maxpos: tm.vec3     # upper right corner
     M: tm.mat4
     M_inv: tm.mat4
+    velocity: tm.vec3
 
 @ti.func
 def intersectAABox(aabox: AABox, ray: Ray, t_min: float, t_max: float) -> Intersection:
     hit = Intersection() # default is no intersection (is_hit = False)
 
-    # Objective 7: Ray-AABox intersection using the slab method
-    local_ray = changeRayFrame(ray, aabox.M_inv)
+    world_ray = ray
+    if ray.time != 0.0:
+        world_ray = Ray(ray.origin - aabox.velocity * ray.time, ray.direction, ray.time)
+    local_ray = changeRayFrame(world_ray, aabox.M_inv)
     p = local_ray.origin
     d = local_ray.direction
 
@@ -188,6 +179,8 @@ def intersectAABox(aabox: AABox, ray: Ray, t_min: float, t_max: float) -> Inters
             hit.normal = hit_normal
             hit.mat = aabox.material_id
             hit = changeIntersectFrame(hit, aabox.M, aabox.M_inv)
+            if ray.time != 0.0:
+                hit.position += aabox.velocity * ray.time
 
     return hit
 
@@ -201,6 +194,7 @@ class Mesh:
     M_inv: tm.mat4
     bbox_min: tm.vec3
     bbox_max: tm.vec3
+    velocity: tm.vec3
 
 @ti.func
 def hitAABB(bmin: tm.vec3, bmax: tm.vec3, p: tm.vec3, d: tm.vec3, t_min: float, t_max: float) -> bool:
@@ -226,7 +220,10 @@ def intersectMesh(mesh: Mesh,
     
     out_intersect = Intersection()
 
-    local_ray = changeRayFrame(ray, mesh.M_inv)
+    world_ray = ray
+    if ray.time != 0.0:
+        world_ray = Ray(ray.origin - mesh.velocity * ray.time, ray.direction, ray.time)
+    local_ray = changeRayFrame(world_ray, mesh.M_inv)
     p = local_ray.origin
     d = local_ray.direction
 
@@ -271,5 +268,7 @@ def intersectMesh(mesh: Mesh,
         out_intersect.normal = tm.normalize(hit_normal)
         out_intersect.mat = mesh.material_id
         out_intersect = changeIntersectFrame(out_intersect, mesh.M, mesh.M_inv)
+        if ray.time != 0.0:
+            out_intersect.position += mesh.velocity * ray.time
 
     return out_intersect
