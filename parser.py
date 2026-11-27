@@ -144,6 +144,10 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
                 if "name" in geometry:
                     node_by_name[geometry["name"]] = g
 
+    env_map_name = data.get("env_map", None)
+    env_map_id = texture_id_by_name[env_map_name] if env_map_name in texture_id_by_name else -1
+    env_power = float(data.get("env_power", 1.0))
+
     scene.load( camera,  
                 ambient, 
                 texture_array,
@@ -152,7 +156,9 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
                 objects,
                 lights, 
                 scene_meshes_verts, 
-                scene_meshes_faces )  
+                scene_meshes_faces,
+                env_map_id,
+                env_power )  
 
 def mat4_glm_to_ti( M_glm: glm.mat4 ) -> tm.mat4:
     return tm.mat4( glm.transpose(M_glm).to_list() )

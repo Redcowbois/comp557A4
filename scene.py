@@ -39,6 +39,9 @@ class Scene:
 
         self.material_field = Material.field(shape=(20))
 
+        self.env_map_id = ti.field(dtype=int, shape=())
+        self.env_power = ti.field(dtype=float, shape=())
+
         self.image = ti.Vector.field( n=3, dtype=float, shape=(512, 700) )
 
 
@@ -53,9 +56,13 @@ class Scene:
             lights,
             meshes_verts: np.array,
             meshes_faces: np.array,
+            env_map_id: int = -1,
+            env_power: float = 1.0,
     ):
         self.camera = camera
         self.ambient = ambient  # ambient lighting
+        self.env_map_id[None] = env_map_id
+        self.env_power[None] = env_power
         
         print("Texture data shape:", texture_data.shape, "field shape:", self.texture_data.shape)
 
@@ -142,6 +149,8 @@ class Scene:
             if alive == 1:
                 intersect = self.intersect_scene(cur_ray, 0, float('inf'))
                 if not intersect.is_hit:
+                    if self.env_map_id[None] != -1:
+                        sample_colour += throughput * self.getEnvColour(cur_ray.direction)
                     alive = 0
                 else:
                     mat = self.material_field[intersect.mat]
@@ -297,4 +306,32 @@ class Scene:
         x = ti.cast(u * tex_width, ti.i32) % tex_width
         y = ti.cast(v * tex_height, ti.i32) % tex_height
         return self.texture_data[texture_id,y,x] # or is it x,y?  
+
+    @ti.func
+    def getEnvColour(self, direction: tm.vec3) -> tm.vec3:
+        d = tm.normalize(direction)
+        u = 0.5 + tm.atan2(d.z, d.x) / (2.0 * tm.pi)
+        v = 0.5 - tm.asin(ti.min(ti.max(d.y, -1.0), 1.0)) / tm.pi
+        u = u - tm.floor(u)
+        v = ti.min(ti.max(v, 0.0), 0.9999)
+
+        tex_id = self.env_map_id[None]
+        w = self.texture_sizes[tex_id, 0]
+        h = self.texture_sizes[tex_id, 1]
+        fx = u * w - 0.5
+        fy = v * h - 0.5
+        x0 = ti.cast(tm.floor(fx), ti.i32) % w
+        y0 = ti.min(ti.max(ti.cast(tm.floor(fy), ti.i32), 0), h - 1)
+        x1 = (x0 + 1) % w
+        y1 = ti.min(y0 + 1, h - 1)
+        tx = fx - tm.floor(fx)
+        ty = fy - tm.floor(fy)
+
+        c00 = self.texture_data[tex_id, y0, x0]
+        c10 = self.texture_data[tex_id, y0, x1]
+        c01 = self.texture_data[tex_id, y1, x0]
+        c11 = self.texture_data[tex_id, y1, x1]
+        c0 = c00 * (1.0 - tx) + c10 * tx
+        c1 = c01 * (1.0 - tx) + c11 * tx
+        return (c0 * (1.0 - ty) + c1 * ty) * self.env_power[None]
     
