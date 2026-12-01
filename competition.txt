@@ -1,8 +1,0 @@
-Title: Translucent Objects on Textured Floor
-
-Description:
-This scene combines the Section 9 features in one render:
-- Fresnel reflection, refraction with total internal reflection, and tinted glass across spheres, a rotated box, and triangle meshes (bunny and high-res torus).
-- Single AABB culling on the torus, bunny, and UV-mapped cube meshes.
-- Path tracing with an emissive moving sphere, cosine-weighted bounces, Russian roulette termination, and an equirectangular sky environment map.
-- Rectangular area lights for soft shadows, depth of field focused on the foreground spheres, motion blur on the emissive sphere, and 3D Perlin marble/bump materials.
