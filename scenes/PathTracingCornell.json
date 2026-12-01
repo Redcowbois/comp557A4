@@ -1,0 +1,34 @@
+{
+  "resolution": [960, 540],
+  "AA_jitter": true,
+  "AA_samples": 512,
+  "path_tracing": true,
+  "ambient": [0.0, 0.0, 0.0],
+  "camera": {
+    "position": [0.0, 2.0, 7.2],
+    "lookAt": [0.0, 2.0, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fovy": 45.0
+  },
+  "materials": [
+    { "name": "white", "diffuse": [0.78, 0.78, 0.76] },
+    { "name": "red_wall", "diffuse": [0.75, 0.12, 0.12] },
+    { "name": "green_wall", "diffuse": [0.12, 0.72, 0.16] },
+    { "name": "ceiling_light", "diffuse": [0.0, 0.0, 0.0], "emission": [8.5, 7.6, 6.4] },
+    { "name": "mirror", "diffuse": [0.95, 0.95, 0.95], "reflectivity": 0.95 },
+    { "name": "glass", "diffuse": [0.92, 0.98, 1.0], "transmission": 1.0, "ior": 1.5 }
+  ],
+  "objects": [
+    { "name": "floor", "type": "box", "min": [-3.5, -0.1, -2.5], "max": [3.5, 0.0, 2.5], "material": "white" },
+    { "name": "ceiling", "type": "box", "min": [-3.5, 4.0, -2.5], "max": [3.5, 4.1, 2.5], "material": "white" },
+    { "name": "light_panel", "type": "box", "min": [-1.2, 3.96, -1.05], "max": [1.2, 4.0, 1.05], "material": "ceiling_light" },
+    { "name": "back_wall", "type": "box", "min": [-3.5, 0.0, -2.6], "max": [3.5, 4.0, -2.5], "material": "white" },
+    { "name": "left_wall", "type": "box", "min": [-3.6, 0.0, -2.5], "max": [-3.5, 4.0, 2.5], "material": "red_wall" },
+    { "name": "right_wall", "type": "box", "min": [3.5, 0.0, -2.5], "max": [3.6, 4.0, 2.5], "material": "green_wall" },
+    { "name": "tall_box", "type": "box", "min": [-0.55, 0.0, -0.55], "max": [0.55, 2.0, 0.55], "position": [-1.4, 0.0, -0.85], "rotation": [0, 22, 0], "material": "white" },
+    { "name": "mirror_sphere", "type": "sphere", "radius": 0.58, "position": [-1.4, 2.58, -0.85], "material": "mirror" },
+    { "name": "glass_sphere", "type": "sphere", "radius": 0.75, "position": [1.35, 0.75, 0.4], "material": "glass" },
+    { "name": "matte_sphere", "type": "sphere", "radius": 0.65, "position": [0.25, 0.65, -1.25], "material": "white" }
+  ],
+  "lights": []
+}

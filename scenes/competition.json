@@ -1,0 +1,134 @@
+{
+  "resolution": [960, 540],
+  "AA_jitter": true,
+  "AA_samples": 128,
+  "motion_blur": true,
+  "path_tracing": true,
+  "ambient": [0.0, 0.0, 0.0],
+  "env_map": "sky",
+  "env_power": 0.85,
+  "camera": {
+    "position": [0.0, 2.6, 8.2],
+    "lookAt": [0.0, 0.95, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fovy": 42.0,
+    "aperture": 0.14,
+    "focal_distance": 8.3
+  },
+  "textures": [
+    { "name": "checker", "filepath": "./textures/black-white-2x2.png" },
+    { "name": "uvgrid", "filepath": "./textures/uv_test.png" },
+    { "name": "sky", "filepath": "./textures/env_sky.png" }
+  ],
+  "materials": [
+    {
+      "name": "floor_checker",
+      "texture": "checker",
+      "specular": [0.25, 0.25, 0.25],
+      "shininess": 24
+    },
+    {
+      "name": "glass_cyan",
+      "diffuse": [0.78, 0.96, 1.0],
+      "transmission": 1.0,
+      "ior": 1.5
+    },
+    {
+      "name": "glass_amber",
+      "diffuse": [1.0, 0.82, 0.5],
+      "transmission": 1.0,
+      "ior": 1.45
+    },
+    {
+      "name": "glass_emerald",
+      "diffuse": [0.65, 0.98, 0.8],
+      "transmission": 1.0,
+      "ior": 1.52
+    },
+    {
+      "name": "glass_amethyst",
+      "diffuse": [0.85, 0.68, 1.0],
+      "transmission": 0.92,
+      "ior": 1.55
+    },
+    {
+      "name": "glass_rose",
+      "diffuse": [0.98, 0.55, 0.65],
+      "transmission": 0.88,
+      "ior": 1.62
+    },
+    {
+      "name": "mirror_silver",
+      "diffuse": [0.95, 0.95, 0.95],
+      "reflectivity": 0.95
+    },
+    {
+      "name": "marble_fresnel",
+      "diffuse": [0.95, 0.94, 0.92],
+      "noise_type": "marble",
+      "noise_scale": 2.4,
+      "noise_colour": [0.16, 0.24, 0.36],
+      "fresnel": true,
+      "ior": 1.75
+    },
+    {
+      "name": "bumped_gold",
+      "diffuse": [0.92, 0.68, 0.2],
+      "noise_type": "fbm",
+      "noise_scale": 4.2,
+      "noise_colour": [0.72, 0.42, 0.1],
+      "bump_strength": 0.28,
+      "specular": [0.8, 0.7, 0.35],
+      "shininess": 40
+    },
+    {
+      "name": "uv_mat",
+      "texture": "uvgrid",
+      "specular": [0.3, 0.3, 0.3],
+      "shininess": 24
+    },
+    {
+      "name": "glow_orb",
+      "diffuse": [0.0, 0.0, 0.0],
+      "emission": [7.0, 4.8, 2.2]
+    }
+  ],
+  "objects": [
+    { "name": "floor", "type": "plane", "normal": [0.0, 1.0, 0.0], "position": [0.0, 0.0, 0.0], "material": "floor_checker" },
+
+    { "name": "center_glass_sphere", "type": "sphere", "radius": 1.05, "position": [0.0, 1.05, 0.5], "material": "glass_cyan" },
+    { "name": "amber_cube", "type": "box", "min": [-0.65, 0.0, -0.65], "max": [0.65, 1.3, 0.65], "position": [-2.1, 0.0, 0.4], "rotation": [0, 32, 0], "material": "glass_amber" },
+    { "name": "emerald_torus", "type": "mesh", "filepath": "./meshes/highres_torus.obj", "position": [2.2, 0.95, 0.3], "rotation": [48, -28, 12], "scale": 1.0, "material": "glass_emerald" },
+    { "name": "amethyst_bunny", "type": "mesh", "filepath": "./meshes/bunny.obj", "position": [-0.95, 1.05, -1.6], "rotation": [0, 25, 0], "scale": 1.9, "material": "glass_amethyst" },
+    { "name": "rose_sphere", "type": "sphere", "radius": 0.72, "position": [3.55, 0.72, -0.35], "material": "glass_rose" },
+
+    { "name": "mirror_sphere", "type": "sphere", "radius": 0.8, "position": [-2.7, 0.8, -1.7], "material": "mirror_silver" },
+    { "name": "marble_sphere", "type": "sphere", "radius": 0.75, "position": [0.1, 0.75, -2.5], "material": "marble_fresnel" },
+    { "name": "bumped_sphere", "type": "sphere", "radius": 0.65, "position": [2.4, 0.65, -2.1], "material": "bumped_gold" },
+    { "name": "uv_cube_back", "type": "mesh", "filepath": "./meshes/uv_cube.obj", "position": [-3.4, 0.55, -0.35], "rotation": [0, 28, 0], "scale": 1.1, "material": "uv_mat" },
+
+    { "name": "moving_glow", "type": "sphere", "radius": 0.32, "position": [-0.45, 2.35, -1.9], "velocity": [0.9, 0.0, 0.0], "material": "glow_orb" }
+  ],
+  "lights": [
+    {
+      "name": "key_area",
+      "type": "area",
+      "position": [4.0, 7.0, 5.0],
+      "u": [2.5, 0.0, 0.0],
+      "v": [0.0, 0.0, 2.5],
+      "colour": [1.0, 0.94, 0.86],
+      "attenuation": [1, 0, 0],
+      "power": 42
+    },
+    {
+      "name": "fill_area",
+      "type": "area",
+      "position": [-5.0, 5.0, 3.0],
+      "u": [2.0, 0.0, 0.0],
+      "v": [0.0, 2.0, 0.0],
+      "colour": [0.6, 0.78, 1.0],
+      "attenuation": [1, 0, 0],
+      "power": 22
+    }
+  ]
+}

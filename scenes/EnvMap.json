@@ -1,0 +1,34 @@
+{
+  "resolution": [960, 540],
+  "AA_jitter": true,
+  "AA_samples": 64,
+  "ambient": [0.12, 0.14, 0.18],
+  "env_map": "sky",
+  "env_power": 1.0,
+  "camera": {
+    "position": [0.0, 2.0, 6.2],
+    "lookAt": [0.0, 1.0, 0.0],
+    "up": [0.0, 1.0, 0.0],
+    "fovy": 45.0
+  },
+  "textures": [
+    { "name": "sky", "filepath": "./textures/env_sky.png" },
+    { "name": "checkerboard", "filepath": "./textures/black-white-2x2.png" }
+  ],
+  "materials": [
+    { "name": "stone", "diffuse": [0.75, 0.76, 0.78], "specular": [0.2, 0.2, 0.2], "shininess": 16 },
+    { "name": "mirror", "diffuse": [0.95, 0.95, 0.95], "reflectivity": 0.95 },
+    { "name": "glass", "diffuse": [0.92, 0.98, 1.0], "transmission": 1.0, "ior": 1.5 },
+    { "name": "red", "diffuse": [0.9, 0.15, 0.15], "specular": [0.6, 0.6, 0.6], "shininess": 48 }
+  ],
+  "objects": [
+    { "name": "pedestal", "type": "box", "min": [-2.8, -0.3, -1.8], "max": [2.8, 0.0, 1.8], "material": "stone" },
+    { "name": "mirror_sphere", "type": "sphere", "radius": 1.1, "position": [-1.25, 1.1, 0.0], "material": "mirror" },
+    { "name": "glass_sphere", "type": "sphere", "radius": 1.0, "position": [1.2, 1.0, 0.2], "material": "glass" },
+    { "name": "red_sphere", "type": "sphere", "radius": 0.55, "position": [0.0, 0.55, -1.1], "material": "red" }
+  ],
+  "lights": [
+    { "name": "sun", "type": "directional", "direction": [0.4, 0.8, 0.6], "colour": [0.95, 0.92, 0.85] },
+    { "name": "fill", "type": "point", "position": [-4, 6, 6], "colour": [0.7, 0.8, 1.0], "attenuation": [1, 0, 0], "power": 80 }
+  ]
+}

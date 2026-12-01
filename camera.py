@@ -6,7 +6,7 @@ import taichi.math as tm
 
 @ti.data_oriented
 class Camera:
-	def __init__(self, width, height, eye_position:glm.vec3, lookat:glm.vec3, up:glm.vec3, fovy, jitter:bool=False, samples:int=1) -> None:
+	def __init__(self, width, height, eye_position:glm.vec3, lookat:glm.vec3, up:glm.vec3, fovy, jitter:bool=False, samples:int=1, aperture:float=0.0, focal_distance:float=1.0, motion_blur:bool=False) -> None:
 		'''	Initialize the camera with given parameters.
 		Args:
 			width (int): width of the image in pixels
@@ -29,6 +29,9 @@ class Camera:
 		self.distance_to_plane = 1.0
 		self.jitter = jitter
 		self.samples = samples
+		self.lens_radius = 0.5 * float(aperture)
+		self.focal_distance = float(focal_distance)
+		self.motion_blur = 1 if motion_blur else 0
 
 		# Objective 1: Compute camera frame basis vectors, and top bottom left right for ray generation
 		# w points opposite to the gaze direction (away from scene)
@@ -80,5 +83,21 @@ class Camera:
 
 		# Direction vector: s - e = u * u_basis + v * v_basis - d * w_basis
 		direction = tm.normalize(u_val * self.u + v_val * self.v - self.distance_to_plane * self.w)
+		origin = self.eye_position
 
-		return Ray(self.eye_position, direction)
+		if self.lens_radius > 0.0:
+			denom = tm.dot(direction, -self.w)
+			t_focus = self.focal_distance / (denom if ti.abs(denom) > 1e-6 else 1e-6)
+			focus_pt = self.eye_position + direction * t_focus
+
+			r = tm.sqrt(ti.random()) * self.lens_radius
+			theta = 2.0 * tm.pi * ti.random()
+			offset = r * (tm.cos(theta) * self.u + tm.sin(theta) * self.v)
+			origin = self.eye_position + offset
+			direction = tm.normalize(focus_pt - origin)
+
+		ray_time = 0.0
+		if self.motion_blur == 1:
+			ray_time = ti.random()
+
+		return Ray(origin, direction, ray_time)

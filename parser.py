@@ -13,6 +13,7 @@ meshes_total_nb_verts = 0  # global counter of total number of mesh vertices in 
 meshes_total_nb_faces = 0  # global counter of total number of mesh faces in the scene
 scene_meshes_verts = np.empty((0, 3), dtype=np.float32)
 scene_meshes_faces = np.empty((0, 3), dtype=np.int32)
+scene_meshes_uvs = np.empty((0, 2), dtype=np.float32)
 
 def load_scene(infile: str, image_scale_factor: float, scene: Scene):
     ''' Load a scene from a json file 
@@ -44,7 +45,11 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
     cam_lookat = glm.vec3(data["camera"]["lookAt"])
     cam_up = glm.vec3(data["camera"]["up"])
     cam_fovy = data["camera"]["fovy"]
-    camera = Camera(width, height, cam_pos, cam_lookat, cam_up, cam_fovy, jitter, samples)
+    cam_aperture = float(data["camera"].get("aperture", 0.0))
+    default_focal = float(glm.length(cam_lookat - cam_pos))
+    cam_focal = float(data["camera"].get("focal_distance", default_focal))
+    motion_blur = bool(data.get("motion_blur", data["camera"].get("motion_blur", False)))
+    camera = Camera(width, height, cam_pos, cam_lookat, cam_up, cam_fovy, jitter, samples, cam_aperture, cam_focal, motion_blur)
 
     # Loading ambient light
     ambient = tm.vec3(data.get("ambient", [0.1, 0.1, 0.1])) # set a reasonable default ambient light
@@ -56,12 +61,28 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         l_name = light["name"]
         l_colour = tm.vec3(light["colour"])
         l_power = light.get( "power", 1.0 ) # The power scales the specified light colour
+        l_edge_u = tm.vec3(0, 0, 0)
+        l_edge_v = tm.vec3(0, 0, 0)
         if l_type == "point":
             l_vector = tm.vec3(light["position"])
             l_attenuation = tm.vec3(0,0,1) if "attenuation" not in light else tm.vec3( light["attenuation"] )
             l_type = 1
+        elif l_type == "area":
+            l_vector = tm.vec3(light["position"])
+            l_attenuation = tm.vec3(0,0,1) if "attenuation" not in light else tm.vec3( light["attenuation"] )
+            if "u" in light and "v" in light:
+                l_edge_u = tm.vec3(light["u"])
+                l_edge_v = tm.vec3(light["v"])
+            else:
+                sz = light.get("size", [1.0, 1.0])
+                if isinstance(sz, (int, float)):
+                    sz = [sz, sz]
+                l_edge_u = tm.vec3(float(sz[0]), 0.0, 0.0)
+                l_edge_v = tm.vec3(0.0, 0.0, float(sz[1]))
+            l_type = 2
         elif l_type == "directional":
-            l_vector = tm.normalize(tm.vec3(light["direction"]))
+            d_glm = glm.normalize(glm.vec3(light["direction"]))
+            l_vector = tm.vec3(d_glm.x, d_glm.y, d_glm.z)
             l_attenuation = tm.vec3(0,0,0)
             l_type = 0
             if "attenuation" in light:
@@ -69,7 +90,7 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         else:
             print("Unkown light type", l_type, ", skipping initialization")
             continue
-        lights.append(Light(l_type, l_colour * l_power, l_vector, l_attenuation))
+        lights.append(Light(l_type, l_colour * l_power, l_vector, l_attenuation, l_edge_u, l_edge_v))
 
     # Loading textures
     textures = []
@@ -108,8 +129,24 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
         mat_diffuse = tm.vec3(1,1,1) if "diffuse" not in material else tm.vec3(material["diffuse"])
         mat_specular = tm.vec3(0,0,0) if "specular" not in material else tm.vec3(material["specular"])
         mat_shininess = 0 if "shininess" not in material else material["shininess"]
+        mat_reflectivity = 0.0 if "reflectivity" not in material else float(material["reflectivity"])
+        mat_transmission = 0.0 if "transmission" not in material else float(material["transmission"])
+        mat_ior = 1.5 if "ior" not in material else float(material["ior"])
+        noise_map = {"none": 0, "fbm": 1, "marble": 2, "wood": 3}
+        raw_noise = material.get("noise_type", 0)
+        mat_noise_type = noise_map.get(raw_noise, 0) if isinstance(raw_noise, str) else int(raw_noise)
+        mat_noise_scale = float(material.get("noise_scale", 1.0))
+        mat_noise_colour = tm.vec3(material.get("noise_colour", [0, 0, 0]))
+        mat_bump = float(material.get("bump_strength", 0.0))
+        mat_emission = tm.vec3(material.get("emission", [0, 0, 0]))
+        mat_fresnel = 1 if material.get("fresnel", False) else 0
         material_id_by_name[mat_name] = len(materials)  
-        materials.append(Material(mat_texture_id, mat_diffuse, mat_specular, mat_shininess))
+        materials.append(Material(
+            mat_texture_id, mat_diffuse, mat_specular, mat_shininess,
+            mat_reflectivity, mat_transmission, mat_ior,
+            mat_noise_type, mat_noise_scale, mat_noise_colour, mat_bump,
+            mat_emission, mat_fresnel,
+        ))
 
     # load geometires
     objects = {"sphere": [],
@@ -137,6 +174,11 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
                 if "name" in geometry:
                     node_by_name[geometry["name"]] = g
 
+    env_map_name = data.get("env_map", None)
+    env_map_id = texture_id_by_name[env_map_name] if env_map_name in texture_id_by_name else -1
+    env_power = float(data.get("env_power", 1.0))
+    path_tracing = bool(data.get("path_tracing", False))
+
     scene.load( camera,  
                 ambient, 
                 texture_array,
@@ -145,7 +187,11 @@ def load_scene(infile: str, image_scale_factor: float, scene: Scene):
                 objects,
                 lights, 
                 scene_meshes_verts, 
-                scene_meshes_faces )  
+                scene_meshes_faces,
+                env_map_id,
+                env_power,
+                scene_meshes_uvs,
+                path_tracing )  
 
 def mat4_glm_to_ti( M_glm: glm.mat4 ) -> tm.mat4:
     return tm.mat4( glm.transpose(M_glm).to_list() )
@@ -167,9 +213,9 @@ def load_geometry_transformation_matrix(geometry, M_parent: tm.mat4) -> (tm.mat4
     M_inv = glm.inverse(M)
     return mat4_glm_to_ti(M), mat4_glm_to_ti(M_inv)
 
-def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
+def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4, vel_parent: tm.vec3 = tm.vec3(0, 0, 0)):
     # NOTE: This is not the prettiest way to track the mesh data
-    global meshes_total_nb_verts, meshes_total_nb_faces, scene_meshes_verts, scene_meshes_faces
+    global meshes_total_nb_verts, meshes_total_nb_faces, scene_meshes_verts, scene_meshes_faces, scene_meshes_uvs
 
     # Elements common to all objects: name, type, and material
     type = geometry["type"]
@@ -180,10 +226,12 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
     else:
         material_id = material_id_by_name[material_name]
 
+    vel = vel_parent + tm.vec3(geometry.get("velocity", [0, 0, 0]))
+
     if type == "sphere":
         g_radius = geometry.get("radius",1)
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
-        return geom.Sphere(material_id, g_radius, M, M_inv)
+        return geom.Sphere(material_id, g_radius, M, M_inv, vel)
     elif type == "plane":
         g_normal = tm.vec3(geometry.get("normal",[0,1,0]))
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
@@ -192,25 +240,28 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
         minpos = tm.vec3(geometry.get("min",[-1,-1,-1]))
         maxpos = tm.vec3(geometry.get("max",[1,1,1]))
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
-        return geom.AABox(material_id, minpos, maxpos, M, M_inv)
+        return geom.AABox(material_id, minpos, maxpos, M, M_inv, vel)
     elif type == "mesh":
         g_path = geometry["filepath"]
         M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
         mesh = trimesh.load_mesh(g_path)
-        verts = mesh.vertices
-        faces = mesh.faces
+        verts = np.asarray(mesh.vertices, dtype=np.float32)
+        faces = np.asarray(mesh.faces, dtype=np.int32)
+        uv_attr = getattr(mesh.visual, "uv", None)
+        has_uv = 1 if (uv_attr is not None and len(uv_attr) == len(verts)) else 0
+        if has_uv:
+            uvs = np.asarray(uv_attr, dtype=np.float32).copy()
+            uvs[:, 1] = 1.0 - uvs[:, 1]
+        else:
+            uvs = np.zeros((len(verts), 2), dtype=np.float32)
 
-        scene_meshes_verts = np.resize(scene_meshes_verts, (meshes_total_nb_verts + len(verts), 3))
-        scene_meshes_faces = np.resize(scene_meshes_faces, (meshes_total_nb_faces + len(faces), 3))
-        # NOTE: These should really be vectorized!
-        for i in range(len(verts)):
-            scene_meshes_verts[meshes_total_nb_verts + i] = np.array((verts[i, 0], verts[i, 1], verts[i, 2]))
-        for i in range(len(faces)):
-            scene_meshes_faces[meshes_total_nb_faces + i] = np.array((faces[i, 0] + meshes_total_nb_verts,
-                                                                      faces[i, 1] + meshes_total_nb_verts,
-                                                                      faces[i, 2] + meshes_total_nb_verts))
-        # NOTE: an opportunity to transform the verts of the mesh rather than transforming the ray later
-        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv)
+        scene_meshes_verts = np.vstack([scene_meshes_verts, verts]).astype(np.float32)
+        scene_meshes_uvs = np.vstack([scene_meshes_uvs, uvs]).astype(np.float32)
+        scene_meshes_faces = np.vstack([scene_meshes_faces, (faces + meshes_total_nb_verts).astype(np.int32)]).astype(np.int32)
+
+        bmin = tm.vec3((verts.min(axis=0) - 1e-4).tolist())
+        bmax = tm.vec3((verts.max(axis=0) + 1e-4).tolist())
+        mesh = geom.Mesh(material_id, meshes_total_nb_faces, len(faces), M, M_inv, bmin, bmax, vel, has_uv)
         meshes_total_nb_verts += len(verts)
         meshes_total_nb_faces += len(faces)
         return mesh
@@ -218,19 +269,20 @@ def load_geometry(geometry, material_id_by_name, M_parent: tm.mat4 ):
         print("Unkown object type", type, ", skipping initialization")
         return None
     
-def load_node(geometry, material_id_by_name, node_by_name, M_parent: tm.mat4 ):
-    M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)    
+def load_node(geometry, material_id_by_name, node_by_name, M_parent: tm.mat4, vel_parent: tm.vec3 = tm.vec3(0, 0, 0)):
+    M, M_inv = load_geometry_transformation_matrix(geometry, M_parent)
+    vel = vel_parent + tm.vec3(geometry.get("velocity", [0, 0, 0]))
     # For this node, keep a list of all the childern objects
     objects = []
     node_by_name[geometry["name"]] = []
     
     for child in geometry["children"]:
         if child["type"] != "node" and child["type"] != "instance":
-            g = load_geometry(child, material_id_by_name, M)
+            g = load_geometry(child, material_id_by_name, M, vel)
             objects.append((child["type"], g))  # each geometry is stored as a tuple (type, object)
             node_by_name[geometry["name"]] += objects
         elif child["type"] == "node":
-            objects += load_node(child, material_id_by_name, node_by_name, M)
+            objects += load_node(child, material_id_by_name, node_by_name, M, vel)
             node_by_name[geometry["name"]] += objects
         elif child["type"] == "instance":
             print("Instances are not allowed inside nodes, must be defined at root level")
@@ -241,19 +293,20 @@ def load_node(geometry, material_id_by_name, node_by_name, M_parent: tm.mat4 ):
 
 def load_instance(geometry, node_by_name):
     # instances are loaded off the root, so will have an identiy matrix as parent
-    M, M_inv = load_geometry_transformation_matrix(geometry, tm.mat4( np.eye(4) ) ) 
+    M, M_inv = load_geometry_transformation_matrix(geometry, tm.mat4( np.eye(4) ) )
+    vel_inst = tm.vec3(geometry.get("velocity", [0, 0, 0]))
     objects = []
     node = node_by_name[geometry["ref"]]
     for obj_type, obj in node:
         if obj is not None:
             if obj_type == "sphere":
-                new_obj = geom.Sphere(obj.material_id, obj.position, obj.radius, M @ obj.M, obj.M_inv @ M_inv )                                      
+                new_obj = geom.Sphere(obj.material_id, obj.radius, M @ obj.M, obj.M_inv @ M_inv, obj.velocity + vel_inst)
             elif obj_type == "plane":
-                new_obj = geom.Plane(obj.material_id, obj.position, obj.normal, M @ obj.M, obj.M_inv @ M_inv )            
+                new_obj = geom.Plane(obj.material_id, obj.normal, M @ obj.M, obj.M_inv @ M_inv)
             elif obj_type == "box":
-                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv )  
+                new_obj = geom.AABox(obj.material_id, obj.minpos, obj.maxpos, M @ obj.M, obj.M_inv @ M_inv, obj.velocity + vel_inst)
             elif obj_type == "mesh":
-                new_obj = geom.Mesh(obj.material_id, obj.vert_start, obj.nb_verts, obj.face_start, obj.nb_faces,  M @ obj.M, obj.M_inv @ M_inv )                          
+                new_obj = geom.Mesh(obj.material_id, obj.faces_ids_start, obj.faces_ids_count, M @ obj.M, obj.M_inv @ M_inv, obj.bbox_min, obj.bbox_max, obj.velocity + vel_inst, obj.has_uv)
             objects.append((obj_type, new_obj))
 
     return objects

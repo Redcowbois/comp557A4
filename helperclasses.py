@@ -5,6 +5,7 @@ import taichi.math as tm
 class Ray:
     origin: tm.vec3
     direction: tm.vec3
+    time: float
 
 @ti.func
 def getRayDistance(ray: Ray, point: tm.vec3) -> float:
@@ -28,22 +29,33 @@ def changeRayFrame(ray: Ray, M: tm.mat4) -> Ray:
         new_orig_3 /= new_orig.w
     new_dir_3 = tm.vec3(new_dir.x, new_dir.y, new_dir.z)
 
-    return Ray(new_orig_3, new_dir_3)
+    return Ray(new_orig_3, new_dir_3, ray.time)
 
 
 @ti.dataclass
 class Material:
     texture_id: int     # texture ID, -1 if no texture
     diffuse: tm.vec3    # kd diffuse coefficient, modulates texture if texture present
-    specular: tm.vec3    # ks specular coefficient
+    specular: tm.vec3   # ks specular coefficient
     shininess: float    # specular exponent
+    reflectivity: float # mirror reflection weight [0, 1]
+    transmission: float # refractive transmission weight [0, 1]
+    ior: float          # index of refraction (e.g., 1.5 for glass)
+    noise_type: int     # 0: none, 1: fbm, 2: marble, 3: wood
+    noise_scale: float
+    noise_colour: tm.vec3
+    bump_strength: float
+    emission: tm.vec3
+    fresnel: int
 
 @ti.dataclass
 class Light:
-    ltype: int       # type is either 0 for "directional" or 1 for "point"
+    ltype: int       # 0: directional, 1: point, 2: area
     colour: tm.vec3   # colour and intensity of the light
-    vector: tm.vec3    # position, or normalized direction towards light, depending on the light type
-    attenuation: tm.vec3   # attenuation coeffs [quadratic, linear, constant] for point lights
+    vector: tm.vec3    # position (point/area), or normalized direction towards light
+    attenuation: tm.vec3   # attenuation coeffs [quadratic, linear, constant] for point/area lights
+    edge_u: tm.vec3  # area light span vectors
+    edge_v: tm.vec3
 
 @ti.dataclass 
 class Intersection: # All fields will be set to zero on creation, otherwise specified in this order on construction
