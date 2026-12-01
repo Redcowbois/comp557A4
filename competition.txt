@@ -1,11 +1,8 @@
-Title: Refractive Menagerie
+Title: Translucent Objects on Textured Floor
 
-Technical Achievements:
-This scene exercises all implemented Section 9 features in a single render:
-- Fresnel reflection, refraction with total internal reflection, and entry-only tinted glass across spheres, a rotated box, and triangle meshes (bunny and 14,400-triangle torus).
-- Single AABB culling on the high-resolution torus, bunny, and UV-mapped cube meshes.
-- Monte Carlo path tracing with an emissive orbiting orb, cosine-weighted indirect bounces, Russian roulette termination, and equirectangular sky environment lighting.
-- Dual rectangular area lights for soft shadows, thin-lens depth of field focused on the foreground glass cluster, linear motion blur on the glowing orb, and 3D Perlin marble/bump materials.
-
-Artistic Motivation:
-A collection of colored translucent crystals rests on a classic checkerboard floor under an open sky, letting each refractive surface bend and layer the background textures, sky gradient, and warm glowing light trail.
+Description:
+This scene combines the Section 9 features in one render:
+- Fresnel reflection, refraction with total internal reflection, and tinted glass across spheres, a rotated box, and triangle meshes (bunny and high-res torus).
+- Single AABB culling on the torus, bunny, and UV-mapped cube meshes.
+- Path tracing with an emissive moving sphere, cosine-weighted bounces, Russian roulette termination, and an equirectangular sky environment map.
+- Rectangular area lights for soft shadows, depth of field focused on the foreground spheres, motion blur on the emissive sphere, and 3D Perlin marble/bump materials.
